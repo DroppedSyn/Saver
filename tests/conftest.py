@@ -9,6 +9,33 @@ REPO = Path(__file__).resolve().parents[1]
 FORBIDDEN = [Path.home(), Path("/mnt/peripheralSSD/SteamLibrary"), REPO / "data"]
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _session_isolation(tmp_path_factory: pytest.TempPathFactory):
+    """Session-wide safety net under the per-test fixture.
+
+    If a test undoes its monkeypatching (e.g. monkeypatch.undo()), the environment falls back to
+    these scratch values instead of the real data folder, and the write guard stays active.
+    """
+    import os
+
+    base = tmp_path_factory.mktemp("session")
+    values = {
+        "SAVER_DATA_DIR": str(base / "data"),
+        "SAVER_CONFIG_DIR": str(base / "data"),
+        "SAVER_STEAM_ROOTS": str(base / "steam"),
+        "SAVER_TEST_FORBIDDEN": ":".join(map(str, FORBIDDEN)),
+        "QT_QPA_PLATFORM": "offscreen",
+    }
+    saved = {k: os.environ.get(k) for k in values}
+    os.environ.update(values)
+    yield
+    for k, v in saved.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+
+
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = tmp_path / "home"

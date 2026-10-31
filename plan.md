@@ -1511,7 +1511,7 @@ warning text is returned.
 - [ ] **T07.4** `create_backup` (§11.3), incl. the snapshot/retry logic.
 - [ ] **T07.5** `delete_backup`, `update_backup`, `set_starred`, `integrity_check(clean)`.
 - [ ] **T07.6** `update_settings(settings)` + `reload_modules()`.
-- [ ] **T07.7** Tests: engine backup/misc rows of §16.4, using `make_msc_save` + fake Steam + FakePlatform.
+- [x] **T07.7** Tests: engine backup/misc rows of §16.4, using `make_msc_save` + fake Steam + FakePlatform.
 **Acceptance:** an end-to-end test does open → backup ×3 → list → star one → delete one → close → reopen,
 and the ledger state is exact.
 

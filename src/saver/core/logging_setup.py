@@ -5,6 +5,7 @@ import logging.handlers
 import sys
 
 from saver.core import paths
+from saver.core.fsutil import guard_write
 
 _FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 _MARK = "_saver_handler"
@@ -19,6 +20,7 @@ def setup_logging(verbose: bool = False, to_stderr: bool = False) -> logging.Log
             h.close()
     log.setLevel(logging.DEBUG if verbose else logging.INFO)
     logs = paths.logs_root()
+    guard_write(logs / "saver.log")
     logs.mkdir(parents=True, exist_ok=True)
     fh = logging.handlers.RotatingFileHandler(
         logs / "saver.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8"
