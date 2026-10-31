@@ -1542,8 +1542,8 @@ exactly 2 purged, and the events are present) passes.
 ### P10: CLI · branch `phase-10-cli` · needs P09 · ends at 🧑 **Gate B**
 - [x] **T10.1** `cli.py`: every command in §14, the exit-code mapping and `--json`.
 - [x] **T10.2** Table formatter (pure) + tests.
-- [ ] **T10.3** CLI tests (§16.4).
-- [ ] **T10.4** Agent real-data dry run, **read-only on the save dir and with scratch data**:
+- [x] **T10.3** CLI tests (§16.4).
+- [x] **T10.4** Agent real-data dry run, **read-only on the save dir and with scratch data**:
   `export SAVER_DATA_DIR=/tmp/saver-agent-check` → `./saver locations my_summer_car` → `./saver backup
   my_summer_car --label agent-test` → `./saver list` → `./saver show <id> --json` → `./saver check`. Then
   `rm -rf /tmp/saver-agent-check`. **No restore.** Record the archive size and compression ratio in §18.
