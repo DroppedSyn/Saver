@@ -22,7 +22,7 @@ def _sample() -> Ledger:
         Event(
             "2026-10-31T19:30:00Z",
             EventType.BACKUP,
-            "20261031T193000Z-a1b2c3",
+            "6f1c2d3e-4b5a-4c7d-9e8f-0a1b2c3d4e5f",
             {"kind": "manual", "file_count": 6, "archive_size": 412345, "duration_ms": 850},
         )
     )
@@ -66,7 +66,7 @@ def test_sort_order(tmp_path: Path) -> None:
     led.add(make_record(9, minutes=7))  # same created_at as n=7, higher id
     ids = [r.id for r in led.backups]
     assert ids == sorted(ids, reverse=True)
-    assert led.backups[0].id.endswith("-000009")
+    assert led.backups[0].id.endswith("-000000000009")
     other = make_record(2, location_id="other")
     led.add(other)
     assert [r.id for r in led.group("my_summer_car", "other")] == [other.id]
@@ -196,3 +196,14 @@ def test_validation_catches_problems() -> None:
     assert any("invalid type" in p for p in validate(ev))
 
     assert validate([]) == ["top level is not an object"]
+
+
+def test_legacy_timestamp_ids_load(tmp_path: Path) -> None:
+    """Ledgers written by 0.2.0 (timestamp ids) still load after the switch to UUID4."""
+    p = tmp_path / "ledger.json"
+    data = _sample().to_dict(CLOCK)
+    data["backups"][0]["id"] = "20261031T193000Z-a1b2c3"
+    data["backups"][0]["archive"] = "backups/my_summer_car/default/20261031T193000Z-a1b2c3.tar.zst"
+    p.write_text(json.dumps(data))
+    led, w = Ledger.load(p)
+    assert w == [] and led.backups[0].id == "20261031T193000Z-a1b2c3"

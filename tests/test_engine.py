@@ -69,7 +69,7 @@ def test_backup_happy_path(svc, env) -> None:
     res = svc.create_backup("my_summer_car", label="  first  ", notes="n")
     r = res.record
     assert res.warnings == []
-    assert BACKUP_ID_RE.match(r.id) and r.id.startswith("20261031T193000Z-")
+    assert BACKUP_ID_RE.match(r.id)
     assert (r.module_id, r.module_version, r.location_id) == ("my_summer_car", "1.0.0", "default")
     assert r.location_path == str(env.save_dir)
     assert (r.kind, r.label, r.notes, r.created_at) == (
@@ -325,7 +325,7 @@ def test_star_unstar(svc) -> None:
 def test_integrity_missing_orphan_tmp(svc, env) -> None:
     r = svc.create_backup("my_summer_car").record
     (env.data / r.archive).unlink()
-    orphan = env.data / "backups/my_summer_car/default/20200101T000000Z-abcdef.tar.zst"
+    orphan = env.data / "backups/my_summer_car/default/11111111-2222-4333-8444-555555555555.tar.zst"
     orphan.write_bytes(b"x")
     (env.data / "backups/my_summer_car/default/x.tar.zst.tmp").write_bytes(b"x")
     (env.data / "tmp" / "leftover").mkdir(parents=True)
@@ -333,7 +333,9 @@ def test_integrity_missing_orphan_tmp(svc, env) -> None:
     staging.mkdir()
     rep = svc.integrity_check(clean=True)
     assert rep.missing_archives == [r.id]
-    assert rep.orphans == ["backups/my_summer_car/default/20200101T000000Z-abcdef.tar.zst"]
+    assert rep.orphans == [
+        "backups/my_summer_car/default/11111111-2222-4333-8444-555555555555.tar.zst"
+    ]
     assert rep.cleaned_tmp == 3
     assert not staging.exists() and not (env.data / "tmp" / "leftover").exists()
     assert _events(svc, EventType.INTEGRITY)[-1].details["missing_archives"] == [r.id]
@@ -420,3 +422,23 @@ def test_end_to_end_reopen(env) -> None:
         assert svc.startup_notices == []
         with tarfile.open(env.data / recs[0].archive, "r:zst") as t:
             assert t.getnames()[0] == "manifest.json"
+
+
+def test_resolve_id_prefixes(svc, env) -> None:
+    from saver.core.errors import AmbiguousIdError
+    from tests.builders.records import make_record
+
+    a = make_record(1)  # 00000000-0000-4000-8000-000000000001
+    b = make_record(2)
+    svc.ledger.add(a)
+    svc.ledger.add(b)
+    assert svc.resolve_id(a.id) == a.id
+    assert svc.resolve_id(a.id[:-1].upper() + "1") == a.id
+    assert svc.resolve_id("00000000-0000-4000-8000-000000000002") == b.id
+    with pytest.raises(AmbiguousIdError, match="2 backups start with 0000"):
+        svc.resolve_id("0000")
+    with pytest.raises(BackupNotFoundError) as ei:
+        svc.resolve_id("000")
+    assert "at least 4" in (ei.value.hint or "")
+    with pytest.raises(BackupNotFoundError):
+        svc.resolve_id("ffff")

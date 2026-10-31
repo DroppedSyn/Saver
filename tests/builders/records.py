@@ -21,7 +21,7 @@ def example_record_dict() -> dict[str, Any]:
         }
     ]
     return {
-        "id": "20261031T193000Z-a1b2c3",
+        "id": "6f1c2d3e-4b5a-4c7d-9e8f-0a1b2c3d4e5f",
         "module_id": "my_summer_car",
         "module_version": "1.0.0",
         "location_id": "default",
@@ -37,7 +37,7 @@ def example_record_dict() -> dict[str, Any]:
         "source_newest_mtime": "2026-10-31T19:22:04Z",
         "host": "cachyos",
         "app_version": "0.1.0",
-        "archive": "backups/my_summer_car/default/20261031T193000Z-a1b2c3.tar.zst",
+        "archive": "backups/my_summer_car/default/6f1c2d3e-4b5a-4c7d-9e8f-0a1b2c3d4e5f.tar.zst",
         "archive_size": 412345,
         "total_size": 1789013,
         "file_count": 6,
@@ -64,7 +64,7 @@ def make_record(
 ) -> BackupRecord:
     """A valid record; n shifts created_at (n minutes, unless minutes=) and sets the id suffix."""
     created = BASE + timedelta(minutes=n if minutes is None else minutes)
-    bid = f"{created:%Y%m%dT%H%M%SZ}-{n:06x}"
+    bid = f"00000000-0000-4000-8000-{n:012x}"
     d = example_record_dict()
     d.update(
         id=bid,

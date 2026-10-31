@@ -12,12 +12,12 @@ from saver.core.clock import Clock, SystemClock, iso
 from saver.core.errors import BackupNotFoundError, LedgerError
 from saver.core.fsutil import atomic_write_json, guard_write
 from saver.core.models import (
-    BACKUP_ID_RE,
     BackupKind,
     BackupRecord,
     Event,
     EventType,
     RetentionState,
+    is_valid_backup_id,
 )
 
 log = logging.getLogger("saver.ledger")
@@ -136,7 +136,7 @@ def _validate_record(rec: Any) -> list[str]:
             problems.append(f"{key} has the wrong type")
     if problems:
         return problems
-    if not BACKUP_ID_RE.match(rec["id"]):
+    if not is_valid_backup_id(rec["id"]):
         problems.append(f"invalid id {rec['id']!r}")
     if rec["kind"] not in {k.value for k in BackupKind}:
         problems.append(f"invalid kind {rec['kind']!r}")
