@@ -1423,17 +1423,17 @@ untracked junk).
 
 ### P01: Foundations · branch `phase-01-foundations`
 **Goal:** errors, clock, fsutil, paths, logging, settings, models, and the instance lock. No business logic yet.
-- [ ] **T01.1** `core/errors.py` (§5.6, full hierarchy).
-- [ ] **T01.2** `core/clock.py`: `Clock`, `SystemClock`, `FrozenClock`, `iso()`, `parse_iso()`.
+- [x] **T01.1** `core/errors.py` (§5.6, full hierarchy).
+- [x] **T01.2** `core/clock.py`: `Clock`, `SystemClock`, `FrozenClock`, `iso()`, `parse_iso()`.
 - [x] **T01.3** `core/fsutil.py`: `guard_write`, `atomic_write_bytes(path, data, *, backup_suffix=None)`,
   `atomic_write_json`, `fsync_dir`, `sha256_file(path) -> (hex, size)`, `copy_with_hash(src, dst) -> (hex, size)`,
   `rmtree_quiet`.
-- [ ] **T01.4** `core/paths.py` (§5.3).
-- [ ] **T01.5** `core/logging_setup.py` (§5.5).
+- [x] **T01.4** `core/paths.py` (§5.3).
+- [x] **T01.5** `core/logging_setup.py` (§5.5).
 - [x] **T01.6** `core/settings.py` (§7).
 - [x] **T01.7** `core/models.py` (§6.1–6.3), including `content_hash()` and `new_backup_id(clock, existing)`.
-- [ ] **T01.8** `core/lock.py` (§5.4).
-- [ ] **T01.9** Tests: fsutil, paths, settings, models (serialization only), lock (a second `InstanceLock` in
+- [x] **T01.8** `core/lock.py` (§5.4).
+- [x] **T01.9** Tests: fsutil, paths, settings, models (serialization only), lock (a second `InstanceLock` in
   the same process on a different fd → `LockHeldError`), and the `guard_write` hook in conftest.
 **Verify:** `.venv/bin/pytest -q` · `.venv/bin/ruff check .`
 **Acceptance:** 100 % of §16.4 rows for fsutil, paths and settings pass. `guard_write` demonstrably blocks a
@@ -1444,9 +1444,9 @@ write to `REPO/data` in a test.
 ### P02: Ledger · branch `phase-02-ledger` · needs P01
 - [x] **T02.1** `core/ledger.py`: `Ledger` class, `load` (§6.5 algorithm incl. recovery), `save` (atomic +
   `.bak`), `validate`, `migrate`, group/get/add/remove/append_event.
-- [ ] **T02.2** Golden test: build a record matching §6.4 → `save` → the file content equals the
+- [x] **T02.2** Golden test: build a record matching §6.4 → `save` → the file content equals the
   committed `tests/golden/ledger_v1.json` (stable ordering).
-- [ ] **T02.3** All ledger rows of §16.4.
+- [x] **T02.3** All ledger rows of §16.4.
 **Acceptance:** a hand-corrupted ledger in a test recovers from `.bak`, the corrupt copy is kept, and the
 warning text is returned.
 
@@ -1455,9 +1455,9 @@ warning text is returned.
 ### P03: Storage · branch `phase-03-storage` · needs P02
 - [x] **T03.1** `core/storage.py`: `write_archive`, `verify_archive`, `read_manifest`, `extract_members`
   (§8).
-- [ ] **T03.2** Test helpers that craft malicious tars (traversal, absolute, symlink, hardlink) **with mode
+- [x] **T03.2** Test helpers that craft malicious tars (traversal, absolute, symlink, hardlink) **with mode
   `w:zst`**.
-- [ ] **T03.3** All storage rows of §16.4.
+- [x] **T03.3** All storage rows of §16.4.
 **Acceptance:** extracting a malicious archive never writes outside `out_dir` (asserted by scanning the
 `tmp_path` tree).
 
@@ -1469,8 +1469,8 @@ warning text is returned.
   injectable `home`.
 - [x] **T04.3** `platform/vdf.py` (§9.3).
 - [x] **T04.4** `platform/steam.py` (§9.4).
-- [ ] **T04.5** `tests/builders/fake_steam.py` + tests (§16.4 rows vdf/steam/platform).
-- [ ] **T04.6** Read-only real check (no writes), with output pasted into the commit body:
+- [x] **T04.5** `tests/builders/fake_steam.py` + tests (§16.4 rows vdf/steam/platform).
+- [x] **T04.6** Read-only real check (no writes), with output pasted into the commit body:
   `.venv/bin/python -c "from saver.platform import get_platform; from saver.platform.steam import *; p=get_platform(); libs=library_paths(p.default_steam_roots()); print(libs); print(proton_user_dir(516750, libs))"`
   Expected: the 3 libraries from §2, and `/mnt/peripheralSSD/SteamLibrary/steamapps/compatdata/516750/pfx/drive_c/users/steamuser`.
   (Run it **outside** pytest; the guard only applies to tests.)
@@ -1482,8 +1482,8 @@ warning text is returned.
 - [x] **T05.1** `src/saver/module_api.py` (§10.1).
 - [x] **T05.2** `core/resolve.py` (§10.3).
 - [x] **T05.3** `core/module_loader.py` (§10.4).
-- [ ] **T05.4** `tests/builders/fake_modules/*` + loader and resolve tests (§16.4).
-- [ ] **T05.5** `tests/test_layering.py` (§5.2).
+- [x] **T05.4** `tests/builders/fake_modules/*` + loader and resolve tests (§16.4).
+- [x] **T05.5** `tests/test_layering.py` (§5.2).
 **Acceptance:** a module with a syntax error, a wrong API or a duplicate id never raises from
 `load_modules`, and each appears in `errors` with a precise message.
 
@@ -1493,8 +1493,8 @@ warning text is returned.
 - [x] **T06.1** `src/saver/es2.py` (§13.4).
 - [x] **T06.2** `tests/builders/es2_builder.py` + es2 tests.
 - [x] **T06.3** `modules/my_summer_car.py` (§13.1–13.6).
-- [ ] **T06.4** MSC tests (§16.4), loading the module **through the loader** from `modules/`.
-- [ ] **T06.5** Read-only real check (outside pytest), pasted into the commit body: load the module, call
+- [x] **T06.4** MSC tests (§16.4), loading the module **through the loader** from `modules/`.
+- [x] **T06.5** Read-only real check (outside pytest), pasted into the commit body: load the module, call
   `locate` with a real `_HostContext`-equivalent (a minimal ad-hoc context is fine), `resolve_files` on the
   real dir (expect 6 files, `steam_autocloud.vdf` excluded), and `extract_metadata` on the **real dir read-only**
   (expect money ≈ 2736.99 or whatever the user's current save holds, plus days passed). If the numbers look
@@ -1504,13 +1504,13 @@ warning text is returned.
 ---
 
 ### P07: Engine: backups, queries, delete, star, edit, integrity · branch `phase-07-engine` · needs P03, P06
-- [ ] **T07.1** `SaverService.open/close`, startup sequence (§11.1) without retention (stub that returns an
+- [x] **T07.1** `SaverService.open/close`, startup sequence (§11.1) without retention (stub that returns an
   empty decision).
-- [ ] **T07.2** `_HostContext` (§10.2).
-- [ ] **T07.3** Queries (§11.2).
-- [ ] **T07.4** `create_backup` (§11.3), incl. the snapshot/retry logic.
-- [ ] **T07.5** `delete_backup`, `update_backup`, `set_starred`, `integrity_check(clean)`.
-- [ ] **T07.6** `update_settings(settings)` + `reload_modules()`.
+- [x] **T07.2** `_HostContext` (§10.2).
+- [x] **T07.3** Queries (§11.2).
+- [x] **T07.4** `create_backup` (§11.3), incl. the snapshot/retry logic.
+- [x] **T07.5** `delete_backup`, `update_backup`, `set_starred`, `integrity_check(clean)`.
+- [x] **T07.6** `update_settings(settings)` + `reload_modules()`.
 - [x] **T07.7** Tests: engine backup/misc rows of §16.4, using `make_msc_save` + fake Steam + FakePlatform.
 **Acceptance:** an end-to-end test does open → backup ×3 → list → star one → delete one → close → reopen,
 and the ledger state is exact.
@@ -1725,3 +1725,7 @@ checkbox) → pre-restore row appears → delete.
 - 2026-10-31 · P07 · `SaverService` adds a few small helpers the UI/CLI need: `archive_path/exists`,
   `get_module`, `module_dirs`, `steam_roots/libraries`, `retention_message`. Startup notices carry an
   `action` key (`module_errors`, `missing`, `adopt`, `purged`, `retention`) and `details`.
+- 2026-10-31 · P08 · Bookkeeping fix: the agent's commit helper didn't word-split multi-task lists under
+  zsh, so P01–P07 tasks committed in groups weren't ticked. The code for every task was committed and
+  merged; this commit only ticks the missed boxes. (The P07 "feat: backups…" commit was empty because of
+  this, so its code is in the neighbouring P07 commits.)
