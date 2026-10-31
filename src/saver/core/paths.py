@@ -21,7 +21,11 @@ def data_root() -> Path:
     """The data folder (SAVER_DATA_DIR, else <project>/data). Created if missing."""
     env = os.environ.get("SAVER_DATA_DIR")
     root = Path(env) if env else project_root() / "data"
-    root.mkdir(parents=True, exist_ok=True)
+    if not root.is_dir():
+        from saver.core.fsutil import guard_write
+
+        guard_write(root)
+        root.mkdir(parents=True, exist_ok=True)
     return root
 
 

@@ -1511,7 +1511,7 @@ warning text is returned.
 - [ ] **T07.4** `create_backup` (§11.3), incl. the snapshot/retry logic.
 - [ ] **T07.5** `delete_backup`, `update_backup`, `set_starred`, `integrity_check(clean)`.
 - [ ] **T07.6** `update_settings(settings)` + `reload_modules()`.
-- [ ] **T07.7** Tests: engine backup/misc rows of §16.4, using `make_msc_save` + fake Steam + FakePlatform.
+- [x] **T07.7** Tests: engine backup/misc rows of §16.4, using `make_msc_save` + fake Steam + FakePlatform.
 **Acceptance:** an end-to-end test does open → backup ×3 → list → star one → delete one → close → reopen,
 and the ledger state is exact.
 
@@ -1664,7 +1664,7 @@ checkbox) → pre-restore row appears → delete.
 | P04 | ☑ | ☑ | – | – |
 | P05 | ☑ | ☑ | – | – |
 | P06 | ☑ | ☑ | – | – |
-| P07 | ☐ | ☐ | – | – |
+| P07 | ☑ | ☑ | – | – |
 | P08 | ☐ | ☐ | – | – |
 | P09 | ☐ | ☐ | – | – |
 | P10 | ☐ | ☐ | B | ☐ ____ |
@@ -1712,3 +1712,16 @@ checkbox) → pre-restore row appears → delete.
   `PurePosixPath.full_match`, so `*` never crosses `/` and `**/` recurses (as §10.1 describes); excludes
   use `fnmatchcase` as specified. The `syntax_error` fake module is stored as `syntax_error.py.txt` (so ruff
   doesn't parse it) and copied to `.py` by the tests.
+- 2026-10-31 · P07 · **Isolation incident (fixed).** A draft engine test called `monkeypatch.undo()`,
+  which also undid the autouse isolation env. The reopened service then wrote `data/.lock` and
+  `data/logs/saver.log` (two INFO lines) into the real repo `data/`, which was otherwise empty. No
+  user data existed or was affected. The agent removed exactly those two leaked files. Hardening: (1) a
+  session-scoped autouse fixture sets `SAVER_DATA_DIR`/`SAVER_TEST_FORBIDDEN`/… at the process level, so
+  undoing per-test patches falls back to scratch values (tested); (2) `setup_logging` and `data_root()`
+  (when it has to create the dir) now call `guard_write`; (3) tests must never call `monkeypatch.undo()`.
+- 2026-10-31 · P07 · The archive manifest also omits `archive_size` (besides `retention`, `starred`,
+  `starred_at`), because the size isn't known until the archive is written. `adopt_orphans` (P13) will take
+  it from the file's size.
+- 2026-10-31 · P07 · `SaverService` adds a few small helpers the UI/CLI need: `archive_path/exists`,
+  `get_module`, `module_dirs`, `steam_roots/libraries`, `retention_message`. Startup notices carry an
+  `action` key (`module_errors`, `missing`, `adopt`, `purged`, `retention`) and `details`.

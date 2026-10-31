@@ -87,3 +87,21 @@ def test_unlink_and_replace(tmp_path: Path) -> None:
     fsutil.unlink(b)
     fsutil.unlink(b)  # missing is fine
     assert not b.exists()
+
+
+def test_session_layer_survives_monkeypatch_undo(monkeypatch) -> None:
+    """Undoing per-test patches must never expose the real data folder."""
+    monkeypatch.undo()
+    assert not Path(os.environ["SAVER_DATA_DIR"]).resolve().is_relative_to(REPO)
+    assert os.environ.get("SAVER_TEST_FORBIDDEN")
+    from saver.core import paths
+
+    assert paths.data_root() != REPO / "data"
+
+
+def test_logging_guarded(monkeypatch) -> None:
+    monkeypatch.setenv("SAVER_DATA_DIR", str(REPO / "data"))
+    from saver.core.logging_setup import setup_logging
+
+    with pytest.raises(RuntimeError, match="test isolation"):
+        setup_logging()
