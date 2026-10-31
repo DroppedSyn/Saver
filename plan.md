@@ -1425,7 +1425,7 @@ untracked junk).
 **Goal:** errors, clock, fsutil, paths, logging, settings, models, and the instance lock. No business logic yet.
 - [ ] **T01.1** `core/errors.py` (§5.6, full hierarchy).
 - [ ] **T01.2** `core/clock.py`: `Clock`, `SystemClock`, `FrozenClock`, `iso()`, `parse_iso()`.
-- [ ] **T01.3** `core/fsutil.py`: `guard_write`, `atomic_write_bytes(path, data, *, backup_suffix=None)`,
+- [x] **T01.3** `core/fsutil.py`: `guard_write`, `atomic_write_bytes(path, data, *, backup_suffix=None)`,
   `atomic_write_json`, `fsync_dir`, `sha256_file(path) -> (hex, size)`, `copy_with_hash(src, dst) -> (hex, size)`,
   `rmtree_quiet`.
 - [ ] **T01.4** `core/paths.py` (§5.3).
