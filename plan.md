@@ -1657,7 +1657,7 @@ checkbox) → pre-restore row appears → delete.
 ### 17.x Status board
 | Phase | Status | Merged | Gate | Gate passed |
 |---|---|---|---|---|
-| P00 | ☐ | ☐ | A | ☐ ____ |
+| P00 | ☑ | ☑ | A | ☑ 2026-10-31 |
 | P01 | ☐ | ☐ | – | – |
 | P02 | ☐ | ☐ | – | – |
 | P03 | ☐ | ☐ | – | – |
