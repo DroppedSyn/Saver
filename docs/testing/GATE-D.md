@@ -17,6 +17,7 @@ Restore and Delete are also on the right-click menu of a backup row, and double-
 | D7 | Banner → Show, then Delete now (confirm) | The marked backups are gone. Set keep back to 10 | |
 | D8 | Copy `modules/my_summer_car.py` to `/tmp/mods/msc_copy.py`, change `id`/`display_name`, add `/tmp/mods` in Settings → Modules → Reload | The new game appears in the list without a restart. Remove it and reload → it disappears | |
 | D9 | Settings → Steam: set a bogus override for MSC | The game shows "not found" with a hint. Clear it → found again | |
+| D11 | Look at the header and table before/after D3, and after playing + saving in game (then F5) | The backup identical to your current save shows **● Current** (bold row) and the header says "● Current save matches the backup from …". After an in-game save + F5: "○ Current save isn't backed up yet". After a restore, the restored backup becomes Current | |
 | D10 | General impression | Free-form feedback | |
 
 Notes:

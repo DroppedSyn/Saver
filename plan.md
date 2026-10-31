@@ -1770,3 +1770,12 @@ checkbox) → pre-restore row appears → delete.
   in the header. Double-clicking a not-found game opens Settings → Steam. Double-clicking a backup row opens
   Restore. "Delete now" on the retention banner asks first, then deletes the marked backups (starred ones are
   never marked). Marked backups can still be restored. Restore is disabled for backups whose archive is missing.
+- 2026-11-01 · P12 · User request: show which backup is the **current** save.
+  `SaverService.current_backup_id(module, location)` returns the newest backup whose restore-default files
+  (game state: for MSC `defaultES2File`/`items`/`meshsave`/`graveyard`) have the same sha256 as the live files.
+  Settings/trophies are ignored, so a graphics change doesn't hide the match. The table shows "● Current" +
+  a bold row; the header shows "● Current save matches the backup from …" or "○ Current save isn't backed up
+  yet". It's recomputed on every table refresh (hashes the live files; ~2 MB for MSC). Gate D step D11 added.
+- 2026-11-01 · plan · Games with several save slots: v1 handles them by returning one `SaveLocation` per slot
+  from `locate()` (each gets its own list, retention and "current" marker; no core change). Slot metadata or
+  per-slot loadability would need a module API v2. Deferred until a module actually needs it.

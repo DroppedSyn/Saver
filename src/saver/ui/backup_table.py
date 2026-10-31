@@ -9,7 +9,7 @@ from PySide6.QtCore import (
     QSortFilterProxyModel,
     Qt,
 )
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication
 
 from saver.core.models import BackupKind, BackupRecord
@@ -20,6 +20,11 @@ C_STAR, C_CREATED, C_LABEL, C_KIND, C_SIZE, C_MONEY, C_DAYS, C_RET, C_LEFT = ran
 SORT_ROLE = Qt.ItemDataRole.UserRole + 10
 ID_ROLE = Qt.ItemDataRole.UserRole + 11
 FILTER_ALL, FILTER_STARRED, FILTER_MARKED = "all", "starred", "marked"
+CURRENT_MARK = "● Current"
+CURRENT_TOOLTIP = (
+    "This backup's save files are identical to the save on disk right now "
+    "(settings and trophies aren't compared)."
+)
 
 
 def _meta_value(r: BackupRecord, key: str) -> tuple[str, Any]:
@@ -61,6 +66,7 @@ class BackupTableModel(QAbstractTableModel):
         self.keep = 10
         self.grace_days = 60
         self.left: dict[str, int] = {}
+        self.current_id: str | None = None
 
     def set_records(
         self,
@@ -68,6 +74,7 @@ class BackupTableModel(QAbstractTableModel):
         missing: set[str] | None = None,
         keep: int = 10,
         grace_days: int = 60,
+        current_id: str | None = None,
     ) -> None:
         """Replace all rows. keep/grace_days are the retention settings (Backups left column)."""
         self.beginResetModel()
@@ -75,6 +82,7 @@ class BackupTableModel(QAbstractTableModel):
         self.missing = set(missing or ())
         self.keep = keep
         self.grace_days = grace_days
+        self.current_id = current_id
         self.left = backups_left(self.records, keep)
         self.endResetModel()
 
@@ -120,6 +128,8 @@ class BackupTableModel(QAbstractTableModel):
             if c == C_CREATED:
                 return local_time(r.created_at)
             if c == C_LABEL:
+                if r.id == self.current_id:
+                    return f"{CURRENT_MARK}  {r.label}" if r.label else CURRENT_MARK
                 return r.label
             if c == C_KIND:
                 return "Pre-restore" if r.kind == BackupKind.PRE_RESTORE else "Manual"
@@ -159,7 +169,13 @@ class BackupTableModel(QAbstractTableModel):
                 return QColor("#da4453")
             if c == C_STAR and r.starred:
                 return QColor("#f67400")
+        if role == Qt.ItemDataRole.FontRole and r.id == self.current_id:
+            font = QFont()
+            font.setBold(True)
+            return font
         if role == Qt.ItemDataRole.ToolTipRole:
+            if c == C_LABEL and r.id == self.current_id:
+                return CURRENT_TOOLTIP + (f"\n\n{r.notes[:500]}" if r.notes else "")
             if missing:
                 return "The archive file for this backup is missing (it can only be deleted)."
             if c == C_STAR:

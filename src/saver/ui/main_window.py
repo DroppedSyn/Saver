@@ -35,6 +35,7 @@ from saver.ui.backup_table import (
     C_CREATED,
     C_LABEL,
     C_STAR,
+    CURRENT_TOOLTIP,
     FILTER_ALL,
     FILTER_MARKED,
     FILTER_STARRED,
@@ -292,6 +293,8 @@ class MainWindow(QMainWindow):
         rl.addLayout(path_row)
         self.header_stats = QLabel()
         rl.addWidget(self.header_stats)
+        self.header_current = QLabel()
+        rl.addWidget(self.header_current)
         self.header_warn = QLabel()
         self.header_warn.setWordWrap(True)
         self.header_warn.setStyleSheet("color: #f67400;")
@@ -557,7 +560,11 @@ class MainWindow(QMainWindow):
             recs = self.service.backups(row.module_id, row.location_id)
         missing = {r.id for r in recs if not self.service.archive_exists(r)}
         rs = self.service.settings.retention
-        self.model.set_records(recs, missing, rs.keep, rs.grace_days)
+        current = None
+        if row is not None and row.location_id is not None and self._location is not None:
+            current = self.service.current_backup_id(row.module_id, row.location_id)
+        self.model.set_records(recs, missing, rs.keep, rs.grace_days, current)
+        self._refresh_current_line(current)
         if recs and not self._columns_sized:
             self._columns_sized = True
             for col in range(self.model.columnCount()):
@@ -568,6 +575,22 @@ class MainWindow(QMainWindow):
         if not self.table.selectionModel().hasSelection():
             self.details.set_record(None)
         self._update_actions()
+
+    def _refresh_current_line(self, current: str | None) -> None:
+        loc = self._location
+        if loc is None or not loc.exists or not loc.files:
+            self.header_current.setText("")
+            self.header_current.setVisible(False)
+            return
+        self.header_current.setVisible(True)
+        if current is None:
+            self.header_current.setText("○ Current save isn't backed up yet")
+            self.header_current.setToolTip("No backup has the same save files as the save on disk.")
+        else:
+            r = self.service.get(current)
+            what = local_time(r.created_at) + (f" ({r.label})" if r.label else "")
+            self.header_current.setText(f"● Current save matches the backup from {what}")
+            self.header_current.setToolTip(CURRENT_TOOLTIP)
 
     def _refresh_banners(self) -> None:
         rs = self.service.retention_status()
