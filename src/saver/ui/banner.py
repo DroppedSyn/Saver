@@ -116,7 +116,7 @@ class BannerArea(QWidget):
         self._dismissed.add(key)
         self.remove(key)
 
-    def keys(self) -> list[str]:
+    def visible_keys(self) -> list[str]:
         """Keys of visible banners."""
         return list(self._banners)
 

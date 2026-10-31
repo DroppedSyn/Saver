@@ -3,17 +3,19 @@
 import logging
 from typing import Any
 
-from PySide6.QtCore import QItemSelectionModel, QModelIndex, QSettings, Qt
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPoint, QSettings, Qt
 from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
+    QDialog,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
     QListView,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -26,8 +28,8 @@ from PySide6.QtWidgets import (
 )
 
 from saver.core import paths
-from saver.core.engine import BackupResult, LocationStatus, SaverService
-from saver.core.errors import SaverError
+from saver.core.engine import BackupResult, LocationStatus, RestoreResult, SaverService
+from saver.core.errors import RestoreError, SaverError
 from saver.core.models import BackupRecord
 from saver.ui.backup_table import (
     C_CREATED,
@@ -42,12 +44,14 @@ from saver.ui.backup_table import (
 from saver.ui.banner import BannerArea
 from saver.ui.details_pane import DetailsPane
 from saver.ui.dialogs.backup_dialog import BackupDialog
+from saver.ui.dialogs.delete_dialog import DeleteDialog
+from saver.ui.dialogs.restore_dialog import RestoreDialog
+from saver.ui.dialogs.settings_dialog import SettingsDialog
 from saver.ui.formatting import human_size, local_time, short_time
 from saver.ui.game_list import ERROR, FOUND, NOT_FOUND, GameListModel, GameRow
 from saver.ui.workers import run_in_background
 
 log = logging.getLogger("saver.ui")
-NEXT_PHASE = "Coming in the next phase"
 
 
 def theme_icon(name: str, fallback: QStyle.StandardPixmap, widget: QWidget) -> QIcon:
@@ -177,9 +181,17 @@ class MainWindow(QMainWindow):
         )
         self.act_quit.triggered.connect(self.close)
         self.act_about.triggered.connect(self.on_about)
-        for a in (self.act_restore, self.act_delete, self.act_settings):
-            a.setEnabled(False)
-            a.setToolTip(f"{a.text().replace('&', '').rstrip('…')}: {NEXT_PHASE.lower()}")
+        self.act_restore.triggered.connect(self.on_restore)
+        self.act_delete.triggered.connect(self.on_delete)
+        self.act_settings.triggered.connect(lambda: self.on_settings())
+        self.act_open_backups = act(
+            "Open &backups folder",
+            "folder-open",
+            sp.SP_DirOpenIcon,
+            None,
+            "Open the folder holding the selected backup's archive",
+        )
+        self.act_open_backups.triggered.connect(self._open_backups_folder)
 
         self.filter_actions: dict[str, QAction] = {}
         group = QActionGroup(self)
@@ -257,6 +269,7 @@ class MainWindow(QMainWindow):
         self.games.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.games.setSpacing(2)
         self.games.selectionModel().currentChanged.connect(self._on_game_changed)
+        self.games.doubleClicked.connect(self._on_game_double_clicked)
         ll.addWidget(self.games)
         self.split.addWidget(left)
 
@@ -331,6 +344,9 @@ class MainWindow(QMainWindow):
         hh.setSectionResizeMode(C_LABEL, QHeaderView.ResizeMode.Stretch)
         hh.setSectionResizeMode(C_STAR, QHeaderView.ResizeMode.ResizeToContents)
         self.table.clicked.connect(self._on_table_clicked)
+        self.table.doubleClicked.connect(self._on_table_double_clicked)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._table_menu)
         self.table.selectionModel().selectionChanged.connect(self._on_selection_changed)
         self.search.textChanged.connect(self.proxy.set_text)
         self.vsplit.addWidget(self.table)
@@ -556,7 +572,15 @@ class MainWindow(QMainWindow):
     def _refresh_banners(self) -> None:
         rs = self.service.retention_status()
         if rs.marked:
-            self.banners.set("retention", "warn", SaverService.retention_message(rs))
+            self.banners.set(
+                "retention",
+                "warn",
+                SaverService.retention_message(rs),
+                [
+                    ("Show", lambda: self.set_filter(FILTER_MARKED)),
+                    ("Delete now", self.on_delete_marked),
+                ],
+            )
         else:
             self.banners.remove("retention")
 
@@ -580,9 +604,16 @@ class MainWindow(QMainWindow):
         )
         self.act_backup.setEnabled(can_backup)
         self.act_refresh.setEnabled(not self.busy)
-        has_sel = bool(self.selected_records())
+        sel = self.selected_records()
+        has_sel = bool(sel)
         self.act_star.setEnabled(not self.busy and has_sel)
-        self.act_edit.setEnabled(len(self.selected_records()) == 1)
+        self.act_edit.setEnabled(len(sel) == 1)
+        self.act_restore.setEnabled(
+            not self.busy and len(sel) == 1 and sel[0].id not in self.model.missing
+        )
+        self.act_delete.setEnabled(not self.busy and has_sel)
+        self.act_settings.setEnabled(not self.busy)
+        self.act_open_backups.setEnabled(len(sel) == 1)
         self.act_open_save.setEnabled(self._location is not None and self._location.exists)
 
     # ---- selection ---------------------------------------------------------------------------
@@ -632,6 +663,186 @@ class MainWindow(QMainWindow):
             return
         rec = self.model.record(self.proxy.mapToSource(index).row())
         self.toggle_star(rec)
+
+    # ---- P12 actions ---------------------------------------------------------------------------
+
+    def make_restore_dialog(self, backup_id: str) -> RestoreDialog:
+        """Create the restore dialog (tests replace this)."""
+        return RestoreDialog(self.service, backup_id, self)
+
+    def make_delete_dialog(self, records: list[BackupRecord]) -> DeleteDialog:
+        """Create the delete dialog (tests replace this)."""
+        newest = set()
+        for r in records:
+            group = self.service.backups(r.module_id, r.location_id)
+            if group and group[0].id == r.id:
+                newest.add(r.id)
+        return DeleteDialog(records, newest, self)
+
+    def make_settings_dialog(self, tab: str) -> SettingsDialog:
+        """Create the settings dialog (tests replace this)."""
+        return SettingsDialog(self.service, self, tab)
+
+    def on_restore(self) -> None:
+        """Restore the selected backup through the restore dialog (§15.4)."""
+        sel = self.selected_records()
+        if self.busy or len(sel) != 1:
+            return
+        rec = sel[0]
+        try:
+            dlg = self.make_restore_dialog(rec.id)
+        except SaverError as e:
+            self.show_error(e)
+            return
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        self.start_restore(rec.id, dlg.selected_files(), dlg.backup_current())
+
+    def start_restore(self, backup_id: str, files: list[str], backup_current: bool) -> None:
+        """Run a restore in the background and report the outcome."""
+
+        def done(res: RestoreResult) -> None:
+            n = len(res.restored)
+            if res.pre_restore_id:
+                pre = self.service.get(res.pre_restore_id)
+                text = (
+                    f"Restored {n} files. Your previous save was kept as backup "
+                    f"{local_time(pre.created_at)}."
+                )
+            else:
+                text = f"Restored {n} files."
+            self.set_status(text)
+            self._set_current(self._current)
+            self._refresh_counts()
+            self._refresh_table(select_id=res.pre_restore_id or backup_id)
+            self._refresh_banners()
+            self.message("info", "Restore finished", text)
+
+        def failed(exc: BaseException) -> None:
+            if isinstance(exc, RestoreError):
+                lines = [exc.message]
+                if exc.replaced:
+                    lines.append("Files already replaced: " + ", ".join(exc.replaced))
+                if exc.pre_restore_id:
+                    lines.append(f"Your previous save is in backup {exc.pre_restore_id}.")
+                elif exc.hint:
+                    lines.append(exc.hint)
+                self.set_status(exc.message)
+                self.message("critical", "Restore failed", "\n\n".join(lines))
+                self._refresh_table()
+            else:
+                self.show_error(exc)
+
+        run_in_background(
+            self,
+            self.service.restore,
+            backup_id,
+            files,
+            backup_current=backup_current,
+            on_done=done,
+            on_error=failed,
+            busy_text="Restoring…",
+        )
+
+    def on_delete(self) -> None:
+        """Delete the selected backups after confirmation (§15.5)."""
+        sel = self.selected_records()
+        if self.busy or not sel:
+            return
+        dlg = self.make_delete_dialog(sel)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        self.start_delete([r.id for r in sel], dlg.force_starred)
+
+    def start_delete(self, ids: list[str], force_starred: bool) -> None:
+        """Delete backups in the background."""
+
+        def work() -> int:
+            for bid in ids:
+                self.service.delete_backup(bid, force_starred=force_starred)
+            return len(ids)
+
+        run_in_background(
+            self,
+            work,
+            on_done=lambda n: self._after_change(None, f"Deleted {n} backup(s)"),
+            on_error=lambda e: (self.show_error(e), self._after_change(None, "Delete stopped")),
+            busy_text="Deleting…",
+        )
+
+    def on_delete_marked(self) -> None:
+        """Banner action: delete every backup marked for deletion now (after confirmation)."""
+        marked = self.service.retention_status().marked
+        if not marked or self.busy:
+            return
+        if self.ask(
+            "Delete marked backups",
+            f"Delete all {len(marked)} backup(s) marked for deletion now? This cannot be undone.",
+        ):
+            self.start_delete([r.id for r in marked], force_starred=False)
+
+    def on_settings(self, tab: str = "general") -> None:
+        """Open the settings dialog; refresh everything afterwards."""
+        if self.busy:
+            return
+        dlg = self.make_settings_dialog(tab)
+        dlg.exec()
+        if getattr(dlg, "applied", False):
+            self._after_settings()
+
+    def _after_settings(self) -> None:
+        self.refresh()
+        errors = self.service.load_errors()
+        if errors:
+            details = [f"{p.name}: {e}" for p, e in errors]
+            self.banners.set(
+                "module-errors",
+                "error",
+                f"{len(errors)} module file(s) failed to load",
+                [("Details", lambda: self.message("info", "Module errors", "\n".join(details)))],
+            )
+        else:
+            self.banners.remove("module-errors")
+            for key in self.banners.visible_keys():
+                if key.endswith("-module_errors"):
+                    self.banners.remove(key)
+        self.set_status("Settings saved")
+
+    def _open_backups_folder(self) -> None:
+        sel = self.selected_records()
+        if len(sel) == 1:
+            path = self.service.archive_path(sel[0]).parent
+            self.service.platform.open_folder(path if path.is_dir() else self.service.data_dir)
+
+    def _table_menu(self, pos: QPoint) -> None:
+        idx = self.table.indexAt(pos)
+        if not idx.isValid():
+            return
+        if not self.table.selectionModel().isRowSelected(idx.row(), QModelIndex()):
+            self.table.selectRow(idx.row())
+        menu = self.build_context_menu()
+        menu.exec(self.table.viewport().mapToGlobal(pos))
+
+    def build_context_menu(self) -> QMenu:
+        """Row context menu: Restore, Star/Unstar, Edit label, Open backups folder, Delete."""
+        menu = QMenu(self)
+        sel = self.selected_records()
+        self.act_star.setText("&Unstar" if sel and all(r.starred for r in sel) else "&Star")
+        for a in (self.act_restore, self.act_star, self.act_edit, self.act_open_backups):
+            menu.addAction(a)
+        menu.addSeparator()
+        menu.addAction(self.act_delete)
+        menu.aboutToHide.connect(lambda: self.act_star.setText("&Star / Unstar"))
+        return menu
+
+    def _on_table_double_clicked(self, index: QModelIndex) -> None:
+        if index.column() != C_STAR and self.act_restore.isEnabled():
+            self.on_restore()
+
+    def _on_game_double_clicked(self, index: QModelIndex) -> None:
+        row = self.game_model.rows[index.row()]
+        if row.status != FOUND:
+            self.on_settings("steam")
 
     def on_star_selected(self) -> None:
         """Star the selection (or unstar it if every selected backup is already starred)."""
