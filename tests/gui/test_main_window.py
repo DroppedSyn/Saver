@@ -11,8 +11,9 @@ from saver.ui.backup_table import (
     ID_ROLE,
 )
 from saver.ui.dialogs.backup_dialog import BackupDialog
+from saver.ui.game_list import SUBTITLE_ROLE
 from tests.builders.es2_builder import make_msc_save
-from tests.gui.conftest import wait_idle
+from tests.gui.conftest import plain, wait_idle
 
 pytestmark = pytest.mark.gui
 
@@ -29,7 +30,8 @@ def test_opens_with_rows(make_window, svc, env) -> None:
     w = make_window()
     assert w.windowTitle() == "Saver"
     assert w.game_model.rowCount() == 1
-    assert w.game_model.index(0).data() == "My Summer Car  (2)"
+    assert w.game_model.index(0).data() == "My Summer Car"
+    assert w.game_model.index(0).data(SUBTITLE_ROLE) == "2 backups"
     assert w.proxy.rowCount() == 2
     assert [_cell(w, i, C_LABEL) for i in range(2)] == [
         "● Current  second",
@@ -69,10 +71,10 @@ def test_backup_flow_and_duplicate_prompt(qtbot, make_window, svc) -> None:
     w.start_backup("my_summer_car", "default", "gate C", "", True)
     qtbot.waitUntil(lambda: len(svc.backups()) == 1, timeout=5000)
     wait_idle(qtbot, w)
-    assert w.status_label.text().startswith("Backed up (")
+    assert w.status_label.text().startswith("Backup created · ")
     assert _cell(w, 0, C_STAR) == "★" and _cell(w, 0, C_LABEL) == "● Current  gate C"
     assert w.details.record is not None and w.details.record.label == "gate C"
-    assert w.game_model.index(0).data() == "My Summer Car  (1)"
+    assert w.game_model.index(0).data(SUBTITLE_ROLE) == "1 backup"
     w.answers = [False]
     w.start_backup("my_summer_car", "default", "", "", False)
     wait_idle(qtbot, w)
@@ -203,14 +205,14 @@ def test_not_found_row(make_window, env) -> None:
 
     shutil.rmtree(env.steam.user_dirs[516750].parents[3])
     w = make_window()
-    assert w.game_model.index(0).data() == "My Summer Car\nnot found"
-    assert "not found" in w.header_title.text()
+    assert w.game_model.index(0).data(SUBTITLE_ROLE) == "Save folder not found"
+    assert "not found" in w.header_sub.text()
     assert not w.act_backup.isEnabled()
 
 
 def test_state_persists(qtbot, make_window, svc, env) -> None:
     w = make_window()
-    w.resize(1000, 640)
+    w.resize(1400, 800)
     w.show()
     qtbot.waitExposed(w)
     w.split.setSizes([300, 700])
@@ -219,7 +221,8 @@ def test_state_persists(qtbot, make_window, svc, env) -> None:
     w2.show()
     qtbot.waitExposed(w2)
     assert w2._wanted_game == "my_summer_car/default"
-    assert abs(w2.split.sizes()[0] - w.split.sizes()[0]) <= 2
+    want = w.split.sizes()[0]
+    qtbot.waitUntil(lambda: abs(w2.split.sizes()[0] - want) <= 2, timeout=2000)
     assert (env.data / "ui-state.ini").exists()
 
 
@@ -363,7 +366,7 @@ def test_current_marker_follows_live_save(qtbot, make_window, svc, env) -> None:
     assert _cell(w, rows[a.id], C_LABEL) == "A"
     assert w.proxy.index(rows[b.id], 1).data(Qt.ItemDataRole.FontRole).bold()
     assert w.proxy.index(rows[a.id], 1).data(Qt.ItemDataRole.FontRole) is None
-    assert w.header_current.text().startswith("● Current save matches the backup from")
+    assert plain(w.header_current).startswith("● Current save matches the backup from")
     # options.txt (settings) doesn't affect the match
     (env.save_dir / "options.txt").write_bytes(b"changed graphics")
     w.refresh()
@@ -372,11 +375,11 @@ def test_current_marker_follows_live_save(qtbot, make_window, svc, env) -> None:
     make_msc_save(env.save_dir, money=1.0)
     w.refresh()
     assert w.model.current_id is None
-    assert w.header_current.text() == "○ Current save isn't backed up yet"
+    assert plain(w.header_current).startswith("○ Current save isn't backed up yet")
     # restoring A (default files) makes A current
     w.start_restore(
         a.id, ["defaultES2File.txt", "graveyard.txt", "items.txt", "meshsave.txt"], True
     )
     qtbot.waitUntil(lambda: w.model.current_id == a.id, timeout=5000)
     wait_idle(qtbot, w)
-    assert "(A)" in w.header_current.text()
+    assert "(A)" in plain(w.header_current)

@@ -1,13 +1,14 @@
 """Details of the selected backup, with label/notes editing (§15.2)."""
 
 from PySide6.QtCore import QEvent, QObject, Qt, Signal
+from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import (
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
+    QStackedWidget,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -16,7 +17,20 @@ from PySide6.QtWidgets import (
 
 from saver.core.engine import LABEL_MAX
 from saver.core.models import BackupKind, BackupRecord
-from saver.ui.formatting import human_size, local_time, size_pair
+from saver.ui import theme
+from saver.ui.formatting import human_size, local_time
+
+EMPTY_TEXT = "Select a backup to see its details."
+
+
+def _column(title: str, body: QWidget) -> QWidget:
+    w = QWidget()
+    lay = QVBoxLayout(w)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(6)
+    lay.addWidget(theme.section_title(title))
+    lay.addWidget(body, 1)
+    return w
 
 
 class DetailsPane(QWidget):
@@ -27,47 +41,71 @@ class DetailsPane(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._record: BackupRecord | None = None
-        outer = QHBoxLayout(self)
-        outer.setContentsMargins(0, 4, 0, 0)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 8, 0, 0)
+        self.stack = QStackedWidget()
+        outer.addWidget(self.stack)
 
-        info_box = QGroupBox("Details")
-        form = QFormLayout(info_box)
+        self.empty = QLabel(EMPTY_TEXT)
+        self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        theme.set_color(self.empty, theme.faint())
+        self.stack.addWidget(self.empty)
+
+        content = QWidget()
+        row = QHBoxLayout(content)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(18)
+
+        info = QWidget()
+        form = QFormLayout(info)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(5)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
         self.fields: dict[str, QLabel] = {}
         for key, caption in (
-            ("id", "ID"),
             ("created", "Created"),
             ("saved", "Game saved"),
-            ("kind", "Kind"),
+            ("kind", "Type"),
             ("size", "Size"),
-            ("host", "Host"),
             ("meta", "Game"),
+            ("host", "Computer"),
+            ("id", "ID"),
         ):
-            lab = QLabel()
-            lab.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            lab.setWordWrap(True)
-            form.addRow(caption, lab)
-            self.fields[key] = lab
-        outer.addWidget(info_box, 3)
+            cap = QLabel(caption)
+            theme.set_color(cap, theme.muted())
+            val = QLabel()
+            val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            val.setWordWrap(True)
+            form.addRow(cap, val)
+            self.fields[key] = val
+        mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        mono.setPointSizeF(max(6.0, self.font().pointSizeF() * 0.9))
+        self.fields["id"].setFont(mono)
+        theme.set_color(self.fields["id"], theme.muted())
+        theme.set_color(self.fields["host"], theme.muted())
+        row.addWidget(_column("Backup", info), 4)
 
-        files_box = QGroupBox("Files")
-        fl = QVBoxLayout(files_box)
         self.files = QTreeWidget()
-        self.files.setHeaderLabels(["Path", "Size", "Role"])
+        self.files.setHeaderLabels(["File", "Size", "Role"])
         self.files.setRootIsDecorated(False)
         self.files.setUniformRowHeights(True)
-        fl.addWidget(self.files)
-        outer.addWidget(files_box, 3)
+        self.files.setAlternatingRowColors(True)
+        row.addWidget(_column("Files", self.files), 3)
 
-        edit_box = QGroupBox("Label and notes")
-        el = QVBoxLayout(edit_box)
+        edit = QWidget()
+        el = QVBoxLayout(edit)
+        el.setContentsMargins(0, 0, 0, 0)
         self.label_edit = QLineEdit()
         self.label_edit.setMaxLength(LABEL_MAX)
-        self.label_edit.setPlaceholderText("Label")
+        self.label_edit.setPlaceholderText("Add a label…")
         self.notes_edit = QPlainTextEdit()
-        self.notes_edit.setPlaceholderText("Notes")
+        self.notes_edit.setPlaceholderText("Notes (saved when you click away)")
         el.addWidget(self.label_edit)
-        el.addWidget(self.notes_edit)
-        outer.addWidget(edit_box, 3)
+        el.addWidget(self.notes_edit, 1)
+        row.addWidget(_column("Label & notes", edit), 3)
+        self.stack.addWidget(content)
+        self.content = content
 
         self.label_edit.editingFinished.connect(self._emit_edit)
         self.notes_edit.installEventFilter(self)
@@ -93,41 +131,51 @@ class DetailsPane(QWidget):
         return self._record
 
     def set_record(self, r: BackupRecord | None, missing: bool = False) -> None:
-        """Show a backup (or clear)."""
+        """Show a backup (or the empty state)."""
         self._record = r
-        enabled = r is not None
-        self.label_edit.setEnabled(enabled)
-        self.notes_edit.setEnabled(enabled)
+        self.label_edit.setEnabled(r is not None)
+        self.notes_edit.setEnabled(r is not None)
         self.files.clear()
         if r is None:
+            self.stack.setCurrentWidget(self.empty)
             for lab in self.fields.values():
                 lab.setText("")
             self.label_edit.setText("")
             self.notes_edit.setPlainText("")
             return
+        self.stack.setCurrentWidget(self.content)
         f = self.fields
-        f["id"].setText(r.id + ("  (archive missing)" if missing else ""))
+        f["id"].setText(r.id)
         f["created"].setText(local_time(r.created_at))
         f["saved"].setText(local_time(r.source_newest_mtime))
-        kind = "Pre-restore" if r.kind == BackupKind.PRE_RESTORE else "Manual"
-        if r.pre_restore_for:
-            kind += f" (before restoring {r.pre_restore_for})"
+        kind = "Automatic, made before a restore" if r.kind == BackupKind.PRE_RESTORE else "Manual"
         if r.starred:
-            kind += " · ★ kept forever"
+            kind += "  ·  ★ kept forever"
         f["kind"].setText(kind)
-        f["size"].setText(f"{size_pair(r.archive_size, r.total_size)} · {r.file_count} files")
-        f["host"].setText(f"{r.host} · Saver {r.app_version}")
+        size = f"{human_size(r.archive_size)} compressed, {human_size(r.total_size)} original"
+        f["size"].setText(size + ("\n⚠ Archive file is missing" if missing else ""))
         meta = [
             f"{m.get('label', k)}: {m.get('display', m.get('value'))}"
             for k, m in r.game_meta.items()
         ]
         meta += [f"⚠ {e}" for e in r.meta_errors]
-        f["meta"].setText("\n".join(meta))
+        f["meta"].setText("\n".join(meta) or "—")
+        f["host"].setText(f"{r.host} · Saver {r.app_version}")
         for fe in r.files:
             item = QTreeWidgetItem([fe.path, human_size(fe.size), fe.role])
             item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            for col in (1, 2):
+                item.setForeground(col, theme.muted())
+            if fe.restore_default:
+                bold = QFont(item.font(0))
+                bold.setWeight(QFont.Weight.DemiBold)
+                item.setFont(0, bold)
+            item.setToolTip(
+                0, "Restored by default" if fe.restore_default else "Not restored by default"
+            )
             self.files.addTopLevelItem(item)
         self.files.resizeColumnToContents(0)
+        self.files.resizeColumnToContents(1)
         if self.label_edit.text() != r.label:
             self.label_edit.setText(r.label)
         if self.notes_edit.toPlainText() != r.notes:

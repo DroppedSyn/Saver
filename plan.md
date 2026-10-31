@@ -1779,3 +1779,17 @@ checkbox) → pre-restore row appears → delete.
 - 2026-11-01 · plan · Games with several save slots: v1 handles them by returning one `SaveLocation` per slot
   from `locate()` (each gets its own list, retention and "current" marker; no core change). Slot metadata or
   per-slot loadability would need a module API v2. Deferred until a module actually needs it.
+- 2026-11-01 · P12 · **UI polish pass (user request: "a bit alpha-looking").** This deviates from §15.9
+  ("no custom stylesheets beyond the banner tint"), with the user's authorization. Facts found: PySide6's
+  bundled Qt runs the **Fusion** style (no Breeze plugin) but picks up the Breeze Dark palette via the portal,
+  and falls back to "Sans Serif 9pt" instead of KDE's Noto Sans 10. New `ui/theme.py`: sets the KDE/Noto
+  font; all colours come from the live palette (muted/faint text = text mixed toward base; accent = highlight),
+  so light and dark both hold. Small local stylesheets only: primary "Back up now"/"Restore"/"Back up"
+  buttons (accent fill), filter pills, banner left-edge tint, and checkbox indicators in dialogs (Fusion's are
+  nearly invisible on dark; check mark = `ui/assets/check.svg`). Hierarchy: large bold game title + muted
+  location, faint path, section titles (GAMES / BACKUP / FILES …), two-line games list (custom delegate),
+  taller table rows, muted secondary columns, current-row tint. Copy: dates "1 Nov 2026, 05:30", "Type:
+  Manual / Before restore", single compressed size (original in the tooltip), empty states. Fixes found
+  on the way: a long location label forced the window wider (now wraps); closing the window while an
+  operation runs now waits for it to finish; GUI tests drain background workers before teardown (a
+  segfault was seen once when a failing test left a worker running).

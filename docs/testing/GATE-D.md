@@ -18,6 +18,7 @@ Restore and Delete are also on the right-click menu of a backup row, and double-
 | D8 | Copy `modules/my_summer_car.py` to `/tmp/mods/msc_copy.py`, change `id`/`display_name`, add `/tmp/mods` in Settings → Modules → Reload | The new game appears in the list without a restart. Remove it and reload → it disappears | |
 | D9 | Settings → Steam: set a bogus override for MSC | The game shows "not found" with a hint. Clear it → found again | |
 | D11 | Look at the header and table before/after D3, and after playing + saving in game (then F5) | The backup identical to your current save shows **● Current** (bold row) and the header says "● Current save matches the backup from …". After an in-game save + F5: "○ Current save isn't backed up yet". After a restore, the restored backup becomes Current | |
+| D12 | Overall look in Breeze Dark after the polish pass: main window, games list, restore/delete/backup/settings dialogs | Clear hierarchy (big game title, muted secondary text), blue Back up now button and filter pills, readable checkboxes in dialogs, text the same size as other KDE apps (Noto Sans 10) | |
 | D10 | General impression | Free-form feedback | |
 
 Notes:

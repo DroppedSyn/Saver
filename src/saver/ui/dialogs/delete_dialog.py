@@ -1,5 +1,6 @@
 """Delete dialog (§15.5): confirmation, newest-backup note, starred gating, multi-select."""
 
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -10,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from saver.core.models import BackupRecord
+from saver.ui import theme
 from saver.ui.formatting import local_time
 
 STARRED_TEXT = "I understand this backup is starred (kept forever)"
@@ -33,6 +35,7 @@ class DeleteDialog(QDialog):
         self.records = list(records)
         self.setWindowTitle("Delete backup" if len(records) == 1 else "Delete backups")
         self.setMinimumWidth(440)
+        self.setStyleSheet(theme.indicator_css())
         lay = QVBoxLayout(self)
         starred = [r for r in records if r.starred]
         if len(records) == 1:
@@ -49,7 +52,8 @@ class DeleteDialog(QDialog):
             if len(records) == 1
             else "This includes your most recent backup."
         )
-        self.newest_label.setStyleSheet("font-weight: bold;")
+        theme.set_color(self.newest_label, theme.WARN)
+        theme.style_font(self.newest_label, weight=QFont.Weight.DemiBold)
         self.newest_label.setVisible(bool(newest))
         lay.addWidget(self.newest_label)
         self.starred_box: QCheckBox | None = None

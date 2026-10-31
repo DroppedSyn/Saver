@@ -14,11 +14,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-_TINT = {
-    "info": "rgba(61, 174, 233, 40)",
-    "warn": "rgba(246, 116, 0, 45)",
-    "error": "rgba(218, 68, 83, 50)",
-}
+from saver.ui.theme import banner_css
+
+_TINT = {"info", "warn", "error"}
 _ICON = {
     "info": QStyle.StandardPixmap.SP_MessageBoxInformation,
     "warn": QStyle.StandardPixmap.SP_MessageBoxWarning,
@@ -42,9 +40,7 @@ class Banner(QFrame):
         super().__init__(parent)
         self.level = level if level in _TINT else "info"
         self.setObjectName("banner")
-        self.setStyleSheet(
-            f"QFrame#banner {{ background: {_TINT[self.level]}; border-radius: 4px; }}"
-        )
+        self.setStyleSheet(banner_css(self.level))
         lay = QHBoxLayout(self)
         lay.setContentsMargins(8, 4, 4, 4)
         icon = QLabel()

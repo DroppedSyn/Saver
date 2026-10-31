@@ -1,11 +1,13 @@
 """Restore dialog (§15.4): file checklist, back-up-current checkbox, live game-running check."""
 
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QDialogButtonBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QTreeWidget,
     QTreeWidgetItem,
@@ -15,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from saver.core.engine import RestorePlan, SaverService
 from saver.core.models import BackupKind
+from saver.ui import theme
 from saver.ui.formatting import human_size, local_time
 
 CHECKBOX_TEXT = "Backup current save, which will be overwritten?"
@@ -41,6 +44,7 @@ class RestoreDialog(QDialog):
         self.plan: RestorePlan = service.restore_plan(backup_id)
         rec = self.plan.backup
         self.setWindowTitle("Restore backup")
+        self.setStyleSheet(theme.indicator_css())
         self.setMinimumWidth(620)
         try:
             module = service.get_module(rec.module_id)
@@ -56,9 +60,12 @@ class RestoreDialog(QDialog):
         lay = QVBoxLayout(self)
         title = rec.label or "(no label)"
         kind = "Pre-restore backup" if rec.kind == BackupKind.PRE_RESTORE else "Manual backup"
-        head = QLabel(f"<b>{title}</b><br>{kind} from {local_time(rec.created_at)}")
-        head.setTextFormat(Qt.TextFormat.RichText)
+        head = QLabel(title)
+        theme.style_font(head, scale=1.35, weight=QFont.Weight.Bold)
         lay.addWidget(head)
+        sub = QLabel(f"{kind} · {local_time(rec.created_at)}")
+        theme.make_muted(sub)
+        lay.addWidget(sub)
         meta = " · ".join(
             f"{m.get('label', k)}: {m.get('display', m.get('value'))}"
             for k, m in rec.game_meta.items()
@@ -66,13 +73,20 @@ class RestoreDialog(QDialog):
         )
         if meta:
             lay.addWidget(QLabel(meta))
-        target = QLabel(f"Restore into: {self.plan.target or '(save folder not found)'}")
+        self.restore_button_css = theme.primary_button_css("QPushButton#primaryAction")
+        lay.addSpacing(4)
+        lay.addWidget(theme.section_title("Restore into"))
+        target = QLabel(str(self.plan.target or "(save folder not found)"))
         target.setWordWrap(True)
+        theme.set_color(target, theme.muted())
         target.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         lay.addWidget(target)
 
+        lay.addSpacing(4)
+        lay.addWidget(theme.section_title("Files to restore"))
         self.files = QTreeWidget()
-        self.files.setHeaderLabels(["File", "Size", "Role", "Current save"])
+        self.files.setAlternatingRowColors(True)
+        self.files.setHeaderLabels(["File", "Size", "Role", "vs. current save"])
         self.files.setRootIsDecorated(False)
         self.items: dict[str, QTreeWidgetItem] = {}
         for f in self.plan.files:
@@ -84,10 +98,22 @@ class RestoreDialog(QDialog):
                 0, Qt.CheckState.Checked if f.restore_default else Qt.CheckState.Unchecked
             )
             item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            for col in (1, 2):
+                item.setForeground(col, theme.muted())
+            badge = item.text(3)
+            item.setForeground(
+                3,
+                theme.WARN
+                if badge == "differs"
+                else theme.accent()
+                if badge == "new"
+                else theme.muted(),
+            )
             self.files.addTopLevelItem(item)
             self.items[f.path] = item
+        hdr = self.files.header()
         for c in range(4):
-            self.files.resizeColumnToContents(c)
+            hdr.setSectionResizeMode(c, QHeaderView.ResizeMode.ResizeToContents)
         self.files.itemChanged.connect(lambda *_: self._update())
         lay.addWidget(self.files)
 
@@ -111,22 +137,26 @@ class RestoreDialog(QDialog):
         self.backup_box.toggled.connect(lambda *_: self._update())
         lay.addWidget(self.backup_box)
         self.caution = QLabel(CAUTION_TEXT)
-        self.caution.setStyleSheet("color: #da4453; font-weight: bold;")
+        theme.set_color(self.caution, theme.DANGER)
+        theme.style_font(self.caution, weight=QFont.Weight.DemiBold)
         lay.addWidget(self.caution)
 
         self.warnings_label = QLabel()
         self.warnings_label.setWordWrap(True)
-        self.warnings_label.setStyleSheet("color: #b37400;")
+        theme.set_color(self.warnings_label, theme.WARN)
         lay.addWidget(self.warnings_label)
         self.blockers_label = QLabel()
         self.blockers_label.setWordWrap(True)
-        self.blockers_label.setStyleSheet("color: #da4453; font-weight: bold;")
+        theme.set_color(self.blockers_label, theme.DANGER)
+        theme.style_font(self.blockers_label, weight=QFont.Weight.DemiBold)
         lay.addWidget(self.blockers_label)
         self.warnings_label.setText("\n".join(f"⚠ {w}" for w in self.plan.warnings))
         self.warnings_label.setVisible(bool(self.plan.warnings))
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
         self.restore_button = buttons.addButton("Restore", QDialogButtonBox.ButtonRole.AcceptRole)
+        self.restore_button.setObjectName("primaryAction")
+        self.restore_button.setStyleSheet(self.restore_button_css)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         lay.addWidget(buttons)

@@ -1,6 +1,15 @@
 import pytest
+from PySide6.QtCore import QThreadPool
 
 from tests.builders.env import cleanup, make_env
+
+
+@pytest.fixture(autouse=True)
+def _drain_workers(qapp):
+    """Let background tasks finish (and their callbacks run) before widgets are torn down."""
+    yield
+    QThreadPool.globalInstance().waitForDone(5000)
+    qapp.processEvents()
 
 
 @pytest.fixture
@@ -34,6 +43,13 @@ def make_window(qtbot, svc):
         return w
 
     return make
+
+
+def plain(label) -> str:
+    """Plain text of a (possibly rich-text) QLabel."""
+    from PySide6.QtGui import QTextDocumentFragment
+
+    return QTextDocumentFragment.fromHtml(label.text()).toPlainText()
 
 
 def wait_idle(qtbot, w) -> None:

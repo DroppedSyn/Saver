@@ -7,6 +7,7 @@ from saver.core.models import Retention, RetentionState
 from saver.ui.dialogs.delete_dialog import STARRED_TEXT, DeleteDialog
 from saver.ui.dialogs.restore_dialog import CHECKBOX_TEXT, EMPTY_TOOLTIP, RestoreDialog
 from saver.ui.dialogs.settings_dialog import SettingsDialog
+from saver.ui.game_list import SUBTITLE_ROLE
 from tests.builders.es2_builder import make_msc_save
 from tests.builders.modules import stage_modules
 from tests.gui.conftest import wait_idle
@@ -142,8 +143,8 @@ def test_settings_override_and_clear(qtbot, make_window, svc, env) -> None:
     d.override_path.setText(str(env.tmp / "bogus"))
     assert d.apply()
     w._after_settings()
-    assert w.game_model.index(0).data() == "My Summer Car\nnot found"
-    assert "does not exist" in w.header_stats.text()
+    assert w.game_model.index(0).data(SUBTITLE_ROLE) == "Save folder not found"
+    assert "doesn't exist" in w.header_stats.text()
     assert not w.act_backup.isEnabled()
     d.override_path.setText("")
     assert d.apply()
@@ -204,7 +205,9 @@ def test_full_flow_backup_restore_delete(qtbot, make_window, svc, env) -> None:
     wait_idle(qtbot, w)
     pre = next(r for r in svc.backups() if r.pre_restore_for == base.id)
     assert w.messages[-1][2].startswith("Restored 4 files. Your previous save was kept as backup")
-    assert any(_kind == "Pre-restore" for _kind in (w.proxy.index(i, 3).data() for i in range(2)))
+    assert any(
+        _kind == "Before restore" for _kind in (w.proxy.index(i, 3).data() for i in range(2))
+    )
     meta = svc.get_module("my_summer_car").extract_metadata(env.save_dir, svc._ctx("my_summer_car"))
     assert meta["money"].value == 2736.99
 

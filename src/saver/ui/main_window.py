@@ -1,14 +1,16 @@
 """Main window (§15.2)."""
 
+import html
 import logging
 from typing import Any
 
-from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPoint, QSettings, Qt
-from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QIcon, QKeySequence
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPoint, QSettings, Qt, QThreadPool
+from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QFont, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
     QDialog,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -19,6 +21,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QSplitter,
     QStyle,
     QTableView,
@@ -31,6 +34,7 @@ from saver.core import paths
 from saver.core.engine import BackupResult, LocationStatus, RestoreResult, SaverService
 from saver.core.errors import RestoreError, SaverError
 from saver.core.models import BackupRecord
+from saver.ui import theme
 from saver.ui.backup_table import (
     C_CREATED,
     C_LABEL,
@@ -49,10 +53,11 @@ from saver.ui.dialogs.delete_dialog import DeleteDialog
 from saver.ui.dialogs.restore_dialog import RestoreDialog
 from saver.ui.dialogs.settings_dialog import SettingsDialog
 from saver.ui.formatting import human_size, local_time, short_time
-from saver.ui.game_list import ERROR, FOUND, NOT_FOUND, GameListModel, GameRow
+from saver.ui.game_list import ERROR, FOUND, NOT_FOUND, GameDelegate, GameListModel, GameRow
 from saver.ui.workers import run_in_background
 
 log = logging.getLogger("saver.ui")
+NOT_BACKED_UP = "○ Current save isn't backed up yet"
 
 
 def theme_icon(name: str, fallback: QStyle.StandardPixmap, widget: QWidget) -> QIcon:
@@ -246,6 +251,11 @@ class MainWindow(QMainWindow):
                 btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.addToolBar(tb)
         self.toolbar = tb
+        primary = tb.widgetForAction(self.act_backup)
+        if primary is not None:
+            primary.setObjectName("primaryAction")
+            primary.setStyleSheet(theme.primary_button_css("QToolButton#primaryAction"))
+        tb.setStyleSheet("QToolBar { spacing: 6px; padding: 4px 6px; }")
 
     def _build_ui(self) -> None:
         central = QWidget()
@@ -261,14 +271,18 @@ class MainWindow(QMainWindow):
 
         left = QWidget()
         ll = QVBoxLayout(left)
-        ll.setContentsMargins(6, 6, 0, 6)
-        ll.addWidget(QLabel("<b>Games</b>"))
+        ll.setContentsMargins(10, 12, 0, 10)
+        ll.setSpacing(6)
+        ll.addWidget(theme.section_title("Games"))
         self.games = QListView()
         self.game_model = GameListModel()
         self.games.setModel(self.game_model)
+        self.games.setItemDelegate(GameDelegate(self.games))
         self.games.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.games.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.games.setSpacing(2)
+        self.games.setSpacing(1)
+        self.games.setFrameShape(QFrame.Shape.NoFrame)
+        self.games.setAutoFillBackground(False)
         self.games.selectionModel().currentChanged.connect(self._on_game_changed)
         self.games.doubleClicked.connect(self._on_game_double_clicked)
         ll.addWidget(self.games)
@@ -276,14 +290,25 @@ class MainWindow(QMainWindow):
 
         right = QWidget()
         rl = QVBoxLayout(right)
-        rl.setContentsMargins(6, 6, 6, 6)
+        rl.setContentsMargins(14, 12, 12, 8)
+        rl.setSpacing(4)
+        title_row = QHBoxLayout()
         self.header_title = QLabel()
-        self.header_title.setTextFormat(Qt.TextFormat.RichText)
-        rl.addWidget(self.header_title)
+        theme.style_font(self.header_title, scale=1.6, weight=QFont.Weight.Bold)
+        title_row.addWidget(self.header_title)
+        self.header_sub = QLabel()
+        self.header_sub.setWordWrap(True)
+        self.header_sub.setMinimumWidth(40)
+        self.header_sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        theme.make_muted(self.header_sub)
+        title_row.addWidget(self.header_sub, 1, Qt.AlignmentFlag.AlignBottom)
+        rl.addLayout(title_row)
         path_row = QHBoxLayout()
         self.header_path = QLabel()
         self.header_path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.header_path.setWordWrap(True)
+        theme.style_font(self.header_path, scale=0.92)
+        theme.set_color(self.header_path, theme.faint())
         path_row.addWidget(self.header_path, 1)
         self.open_folder = QPushButton(
             theme_icon("folder-open", QStyle.StandardPixmap.SP_DirOpenIcon, self), "Open folder"
@@ -294,14 +319,16 @@ class MainWindow(QMainWindow):
         self.header_stats = QLabel()
         rl.addWidget(self.header_stats)
         self.header_current = QLabel()
+        self.header_current.setTextFormat(Qt.TextFormat.RichText)
         rl.addWidget(self.header_current)
         self.header_warn = QLabel()
         self.header_warn.setWordWrap(True)
-        self.header_warn.setStyleSheet("color: #f67400;")
+        theme.set_color(self.header_warn, theme.WARN)
         rl.addWidget(self.header_warn)
+        rl.addSpacing(6)
 
         filt = QHBoxLayout()
-        filt.addWidget(QLabel("Show:"))
+        filt.setSpacing(6)
         self.filter_group = QButtonGroup(self)
         self.filter_buttons: dict[str, QPushButton] = {}
         for mode, caption in (
@@ -311,7 +338,8 @@ class MainWindow(QMainWindow):
         ):
             b = QPushButton(caption)
             b.setCheckable(True)
-            b.setFlat(True)
+            b.setStyleSheet(theme.pill_css())
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
             self.filter_group.addButton(b)
             self.filter_buttons[mode] = b
             b.clicked.connect(lambda _=False, m=mode: self.set_filter(m))
@@ -319,7 +347,7 @@ class MainWindow(QMainWindow):
         self.filter_buttons[FILTER_ALL].setChecked(True)
         filt.addStretch(1)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search labels and notes…")
+        self.search.setPlaceholderText("Search labels and notes")
         self.search.setClearButtonEnabled(True)
         self.search.setMaximumWidth(280)
         filt.addWidget(self.search)
@@ -339,7 +367,14 @@ class MainWindow(QMainWindow):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(round(self.fontMetrics().height() * 2.0))
         self.table.setWordWrap(False)
+        self.table.setShowGrid(False)
+        self.table_empty = QLabel(self.table.viewport())
+        self.table_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.table_empty.setWordWrap(True)
+        theme.set_color(self.table_empty, theme.faint())
+        self.table_empty.hide()
         hh = self.table.horizontalHeader()
         hh.setHighlightSections(False)
         hh.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
@@ -364,8 +399,13 @@ class MainWindow(QMainWindow):
         self.split.setStretchFactor(1, 1)
         self.split.setSizes([220, 900])
         self.setCentralWidget(central)
+        self.proxy.modelReset.connect(self._update_empty_state)
+        self.proxy.layoutChanged.connect(self._update_empty_state)
+        self.proxy.rowsInserted.connect(self._update_empty_state)
+        self.proxy.rowsRemoved.connect(self._update_empty_state)
 
         self.status_label = QLabel()
+        theme.make_muted(self.status_label)
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
         self.progress.setMaximumWidth(160)
@@ -406,6 +446,10 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.details.setFocus()  # flush a pending notes edit (focus-out)
+        if self.busy:
+            # Never tear down mid-backup/restore: let the running operation finish first.
+            self.set_status("Finishing the current operation before closing…")
+            QThreadPool.globalInstance().waitForDone(120_000)
         self.save_state()
         super().closeEvent(event)
 
@@ -520,32 +564,39 @@ class MainWindow(QMainWindow):
     def _refresh_header(self) -> None:
         row, loc = self._current, self._location
         if row is None:
-            self.header_title.setText("<b>No game modules loaded</b>")
-            for w in (self.header_path, self.header_stats, self.header_warn):
+            self.header_title.setText("No game modules loaded")
+            for w in (self.header_sub, self.header_path, self.header_stats, self.header_warn):
                 w.setText("")
             self.open_folder.setEnabled(False)
             return
         if loc is None:
-            self.header_title.setText(f"<b>{row.display_name}</b> · save folder not found")
-            self.header_path.setText(row.error or "Set a save-folder override in Settings → Steam.")
+            self.header_title.setText(row.display_name)
+            self.header_sub.setText("save folder not found")
+            self.header_path.setText(
+                row.error
+                or "Double-click the game, or set a save-folder override in Settings → Steam."
+            )
             self.header_stats.setText("")
             self.header_warn.setText("")
+            self.header_warn.setVisible(False)
             self.open_folder.setEnabled(False)
             return
-        self.header_title.setText(f"<b>{row.display_name}</b> · {loc.display_name}")
+        self.header_title.setText(row.display_name)
+        self.header_sub.setText(loc.display_name)
         self.header_path.setText(str(loc.path))
         self.open_folder.setEnabled(loc.exists)
         if loc.exists:
-            stats = f"{len(loc.files)} files · {human_size(loc.total_size)}"
+            n = len(loc.files)
+            stats = f"{n} file{'s' if n != 1 else ''} · {human_size(loc.total_size)}"
             if loc.newest_mtime:
-                stats += f" · last saved by game {short_time(loc.newest_mtime)}"
+                stats += f" · game last saved {short_time(loc.newest_mtime)}"
             self.header_stats.setText(stats)
         else:
-            self.header_stats.setText("The save folder does not exist yet.")
-        warns = [f"⚠ {w}" for w in loc.warnings]
-        warns += [f"⚠ Required file missing: {m}" for m in loc.missing_required]
+            self.header_stats.setText("The save folder doesn't exist yet.")
+        warns = [f"⚠  {w}" for w in loc.warnings]
+        warns += [f"⚠  Required file missing: {m}" for m in loc.missing_required]
         if loc.game_running:
-            warns.insert(0, f"⚠ {row.display_name} is running")
+            warns.insert(0, f"⚠  {row.display_name} is running")
         self.header_warn.setText("\n".join(warns))
         self.header_warn.setVisible(bool(warns))
 
@@ -584,13 +635,42 @@ class MainWindow(QMainWindow):
             return
         self.header_current.setVisible(True)
         if current is None:
-            self.header_current.setText("○ Current save isn't backed up yet")
+            warn, mute = theme.hex_(theme.WARN), theme.hex_(theme.muted())
+            self.header_current.setText(
+                f'<span style="color:{warn}">{NOT_BACKED_UP}</span>'
+                f'<span style="color:{mute}"> · press Back up now (Ctrl+B)</span>'
+            )
             self.header_current.setToolTip("No backup has the same save files as the save on disk.")
         else:
             r = self.service.get(current)
-            what = local_time(r.created_at) + (f" ({r.label})" if r.label else "")
-            self.header_current.setText(f"● Current save matches the backup from {what}")
+            what = local_time(r.created_at) + (f" ({html.escape(r.label)})" if r.label else "")
+            self.header_current.setText(
+                f'<span style="color:{theme.hex_(theme.accent())}; font-weight:600">'
+                f"● Current save matches the backup from {what}</span>"
+            )
             self.header_current.setToolTip(CURRENT_TOOLTIP)
+
+    def _update_empty_state(self, *_: Any) -> None:
+        if self.proxy.rowCount() > 0:
+            self.table_empty.hide()
+            return
+        if self.model.rowCount() == 0:
+            if self._location is not None and self._location.exists:
+                text = "No backups yet\nPress Back up now (Ctrl+B) to make the first one."
+            else:
+                text = "No backups"
+        else:
+            text = "No backups match this filter."
+        self.table_empty.setText(text)
+        vp = self.table.viewport()
+        self.table_empty.setGeometry(0, 0, vp.width(), vp.height())
+        self.table_empty.show()
+
+    def resizeEvent(self, event: Any) -> None:
+        super().resizeEvent(event)
+        if self.table_empty.isVisible():
+            vp = self.table.viewport()
+            self.table_empty.setGeometry(0, 0, vp.width(), vp.height())
 
     def _refresh_banners(self) -> None:
         rs = self.service.retention_status()
@@ -990,7 +1070,7 @@ class MainWindow(QMainWindow):
 
         def after_backup(res: BackupResult) -> None:
             r = res.record
-            self.set_status(f"Backed up ({human_size(r.archive_size)})")
+            self.set_status(f"Backup created · {human_size(r.archive_size)}")
             self._set_current(self._current)
             self._refresh_counts()
             self._refresh_table(select_id=r.id)

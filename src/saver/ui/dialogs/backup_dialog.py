@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from saver.core.engine import LABEL_MAX, LocationStatus
+from saver.ui import theme
 from saver.ui.formatting import human_size
 
 
@@ -24,6 +25,7 @@ class BackupDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(f"Back up {game_name}")
         self.setMinimumWidth(520)
+        self.setStyleSheet(theme.indicator_css())
         lay = QVBoxLayout(self)
         form = QFormLayout()
         self.label_edit = QLineEdit()
@@ -44,14 +46,18 @@ class BackupDialog(QDialog):
             "consider saving and quitting first."
         )
         self.running_label.setWordWrap(True)
-        self.running_label.setStyleSheet("color: #f67400;")
+        theme.set_color(self.running_label, theme.WARN)
         self.running_label.setVisible(loc.game_running)
         lay.addWidget(self.running_label)
 
-        lay.addWidget(QLabel(f"{len(loc.files)} files will be backed up from {loc.path}:"))
+        n = len(loc.files)
+        caption = theme.section_title(f"{n} file{'s' if n != 1 else ''} to back up")
+        caption.setToolTip(str(loc.path))
+        lay.addWidget(caption)
         self.files = QTreeWidget()
         self.files.setHeaderLabels(["Path", "Size", "Role"])
         self.files.setRootIsDecorated(False)
+        self.files.setAlternatingRowColors(True)
         for f in loc.files:
             try:
                 size = human_size(f.abs.stat().st_size)
@@ -68,6 +74,8 @@ class BackupDialog(QDialog):
         )
         ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
         ok.setText("Back up")
+        ok.setObjectName("primaryAction")
+        ok.setStyleSheet(theme.primary_button_css("QPushButton#primaryAction"))
         ok.setEnabled(bool(loc.files) and not loc.missing_required)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
