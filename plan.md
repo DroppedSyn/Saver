@@ -1573,7 +1573,7 @@ folder. This is the first time Saver writes to the user's data.)
 
 ### P11: GUI shell (read + back up) · branch `phase-11-gui-shell` · needs Gate B · ends at 🧑 **Gate C**
 - [x] **T11.1** `ui/app.py` real bootstrap (§15.1), incl. the lock-held and ledger-error dialogs.
-- [ ] **T11.2** `workers.py` (§15.8).
+- [x] **T11.2** `workers.py` (§15.8).
 - [ ] **T11.3** `formatting.py` + tests.
 - [ ] **T11.4** `main_window.py` layout (§15.2): toolbar (Restore/Delete/Star present but wired in P12,
   disabled with the tooltip "coming in next phase"), splitters, status bar, `QSettings` persistence.
