@@ -1,0 +1,105 @@
+"""My Summer Car (Steam app 516750) under Proton on Linux."""
+
+from pathlib import Path
+
+from saver import es2
+from saver.module_api import FileSpec, GameModule, HostContext, MetaField, SaveLocation
+
+MAIN = "defaultES2File.txt"
+GRAVEYARD = "graveyard.txt"
+AUTOCLOUD = "steam_autocloud.vdf"
+
+
+def _library_root(user_dir: Path) -> Path:
+    """The Steam library that holds this Proton prefix (parent of the 'steamapps' folder)."""
+    for p in user_dir.parents:
+        if p.name == "steamapps":
+            return p.parent
+    return user_dir
+
+
+class MySummerCar(GameModule):
+    id = "my_summer_car"
+    display_name = "My Summer Car"
+    version = "1.0.0"
+    steam_app_id = 516750
+    process_names = ("mysummercar.exe",)
+    SAVE_SUBDIR = Path("AppData/LocalLow/Amistech/My Summer Car")
+    include = (
+        FileSpec(MAIN, role="save", required=True, description="Main world/player/vehicle state"),
+        FileSpec("items.txt", role="save", required=True, description="Item state"),
+        FileSpec("meshsave.txt", role="save", required=True, description="Car part mesh/damage"),
+        FileSpec(GRAVEYARD, role="progress", description="Dead-character record"),
+        FileSpec(
+            "trophies.txt",
+            role="progress",
+            restore_default=False,
+            description="Cumulative trophy unlocks",
+        ),
+        FileSpec(
+            "options.txt", role="settings", restore_default=False, description="Graphics, controls"
+        ),
+        FileSpec("*", role="other", restore_default=False, description="Unknown/new files"),
+    )
+    exclude = (AUTOCLOUD, ".saver-staging-*")
+
+    def locate(self, ctx: HostContext) -> list[SaveLocation]:
+        """The save dir inside the game's Proton prefix (or the configured override)."""
+        override = ctx.override_save_dir(self.id)
+        if override:
+            return [SaveLocation("default", override, "Custom path (override)")]
+        user = ctx.proton_user_dir(self.steam_app_id)
+        if user is None:
+            return []
+        lib = _library_root(user)
+        return [SaveLocation("default", user / self.SAVE_SUBDIR, f"Proton prefix ({lib})")]
+
+    def extract_metadata(self, save_dir: Path, ctx: HostContext) -> dict[str, MetaField]:
+        """Money, days passed, world day/time, permadeath and graveyard entries."""
+        meta: dict[str, MetaField] = {}
+        main = save_dir / MAIN
+        if main.is_file():
+            s = es2.read_scalars(main.read_bytes())
+            money = s.get("PlayerMoney")
+            if isinstance(money, float | int) and not isinstance(money, bool):
+                v = round(float(money), 2)
+                meta["money"] = MetaField("Money", v, f"{v:,.2f} mk")
+            for key, src, label in (
+                ("days_passed", "StatsDaysPassed", "Days passed"),
+                ("world_day", "WorldDay", "World day (raw)"),
+                ("world_time", "WorldTime", "World time (raw)"),
+            ):
+                val = s.get(src)
+                if isinstance(val, int) and not isinstance(val, bool):
+                    meta[key] = MetaField(label, val, str(val))
+            pd = s.get("PlayerPermaDeath")
+            if isinstance(pd, bool):
+                meta["permadeath"] = MetaField("Permadeath mode", pd, "Yes" if pd else "No")
+        grave = save_dir / GRAVEYARD
+        if grave.is_file():
+            entry = es2.find_entry(grave.read_bytes(), "Deathdates")
+            n = es2.read_list_count(entry.payload) if entry else None
+            if n is not None:
+                meta["graveyard_entries"] = MetaField("Graveyard entries", n, str(n))
+        return meta
+
+    def validate(self, save_dir: Path, ctx: HostContext) -> list[str]:
+        """Warnings about the live save folder."""
+        warnings = []
+        if not (save_dir / MAIN).is_file():
+            warnings.append("No main save file found (new game, or the character died?)")
+        if (save_dir / AUTOCLOUD).exists():
+            warnings.append("Steam Cloud is enabled for this game")
+        return warnings
+
+    def restore_notices(self, save_dir: Path, ctx: HostContext) -> list[str]:
+        """Extra warnings for the restore dialog."""
+        notices = []
+        if (save_dir / AUTOCLOUD).exists():
+            notices.append(
+                "Steam Cloud is on. Steam may sync or flag a conflict on next launch. If the old "
+                "save reappears, disable Steam Cloud for My Summer Car (Steam → Properties → "
+                "General) and restore again."
+            )
+        notices.append("Make sure My Summer Car is fully closed (not just in the menu).")
+        return notices

@@ -1490,9 +1490,9 @@ warning text is returned.
 ---
 
 ### P06: ES2 reader + My Summer Car module · branch `phase-06-msc` · needs P04, P05
-- [ ] **T06.1** `src/saver/es2.py` (§13.4).
-- [ ] **T06.2** `tests/builders/es2_builder.py` + es2 tests.
-- [ ] **T06.3** `modules/my_summer_car.py` (§13.1–13.6).
+- [x] **T06.1** `src/saver/es2.py` (§13.4).
+- [x] **T06.2** `tests/builders/es2_builder.py` + es2 tests.
+- [x] **T06.3** `modules/my_summer_car.py` (§13.1–13.6).
 - [ ] **T06.4** MSC tests (§16.4), loading the module **through the loader** from `modules/`.
 - [ ] **T06.5** Read-only real check (outside pytest), pasted into the commit body: load the module, call
   `locate` with a real `_HostContext`-equivalent (a minimal ad-hoc context is fine), `resolve_files` on the
@@ -1663,7 +1663,7 @@ checkbox) → pre-restore row appears → delete.
 | P03 | ☑ | ☑ | – | – |
 | P04 | ☑ | ☑ | – | – |
 | P05 | ☑ | ☑ | – | – |
-| P06 | ☐ | ☐ | – | – |
+| P06 | ☑ | ☑ | – | – |
 | P07 | ☐ | ☐ | – | – |
 | P08 | ☐ | ☐ | – | – |
 | P09 | ☐ | ☐ | – | – |

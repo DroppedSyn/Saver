@@ -1,0 +1,128 @@
+from pathlib import Path
+
+import pytest
+
+from saver.core.module_loader import load_modules, unload_all
+from saver.core.resolve import missing_required, resolve_files
+from tests.builders.context import SimpleContext
+from tests.builders.es2_builder import ES2Writer, make_msc_save
+from tests.builders.fake_steam import make_steam_root
+from tests.conftest import REPO
+
+MSC = 516750
+SUB = "AppData/LocalLow/Amistech/My Summer Car"
+
+
+@pytest.fixture
+def msc():
+    report = load_modules([REPO / "modules"])
+    assert report.errors == []
+    yield report.modules["my_summer_car"].module
+    unload_all()
+
+
+def test_identity(msc) -> None:
+    assert (msc.id, msc.display_name, msc.steam_app_id) == ("my_summer_car", "My Summer Car", MSC)
+    assert msc.process_names == ("mysummercar.exe",)
+
+
+def test_locate_same_library(msc, tmp_path: Path) -> None:
+    fs = make_steam_root(tmp_path, ["SteamLibrary"], {MSC: 1})
+    [loc] = msc.locate(SimpleContext([fs.root]))
+    assert loc.location_id == "default"
+    assert loc.path == fs.user_dirs[MSC] / SUB
+    assert loc.display_name == f"Proton prefix ({tmp_path / 'SteamLibrary'})"
+
+
+def test_locate_compatdata_in_other_library(msc, tmp_path: Path) -> None:
+    fs = make_steam_root(tmp_path, ["Lib1", "Lib2"], {MSC: 1}, compat_in={MSC: 2})
+    [loc] = msc.locate(SimpleContext([fs.root]))
+    assert (
+        loc.path == tmp_path / "Lib2/steamapps/compatdata/516750/pfx/drive_c/users/steamuser" / SUB
+    )
+    assert loc.display_name == f"Proton prefix ({tmp_path / 'Lib2'})"
+
+
+def test_locate_override_and_not_found(msc, tmp_path: Path) -> None:
+    ctx = SimpleContext([], overrides={"my_summer_car": str(tmp_path / "custom")})
+    [loc] = msc.locate(ctx)
+    assert loc.path == tmp_path / "custom"
+    assert loc.display_name == "Custom path (override)"
+    assert msc.locate(SimpleContext([])) == []
+
+
+def test_resolved_file_set(msc, tmp_path: Path) -> None:
+    d = make_msc_save(tmp_path / "save", extra_files=("newthing.dat",))
+    files, warnings = resolve_files(msc, d)
+    assert warnings == []
+    got = {f.rel: (f.spec.role, f.spec.required, f.spec.restore_default) for f in files}
+    assert got == {
+        "defaultES2File.txt": ("save", True, True),
+        "items.txt": ("save", True, True),
+        "meshsave.txt": ("save", True, True),
+        "graveyard.txt": ("progress", False, True),
+        "trophies.txt": ("progress", False, False),
+        "options.txt": ("settings", False, False),
+        "newthing.dat": ("other", False, False),
+    }
+    assert missing_required(msc, files) == []
+
+
+def test_required_missing(msc, tmp_path: Path) -> None:
+    d = make_msc_save(tmp_path / "save")
+    (d / "items.txt").unlink()
+    files, _ = resolve_files(msc, d)
+    assert missing_required(msc, files) == ["items.txt"]
+
+
+def test_metadata(msc, tmp_path: Path) -> None:
+    d = make_msc_save(tmp_path / "save", money=12345.5, days=7, permadeath=True, deaths=3)
+    meta = msc.extract_metadata(d, SimpleContext())
+    assert {k: (v.value, v.display) for k, v in meta.items()} == {
+        "money": (12345.5, "12,345.50 mk"),
+        "days_passed": (7, "7"),
+        "world_day": (2, "2"),
+        "world_time": (8, "8"),
+        "permadeath": (True, "Yes"),
+        "graveyard_entries": (3, "3"),
+    }
+    assert meta["money"].label == "Money"
+
+
+def test_default_money_display(msc, tmp_path: Path) -> None:
+    meta = msc.extract_metadata(make_msc_save(tmp_path / "s"), SimpleContext())
+    assert meta["money"].value == 2736.99
+    assert meta["money"].display == "2,736.99 mk"
+    assert meta["permadeath"].display == "No"
+
+
+def test_missing_graveyard_omitted(msc, tmp_path: Path) -> None:
+    d = make_msc_save(tmp_path / "save")
+    (d / "graveyard.txt").unlink()
+    meta = msc.extract_metadata(d, SimpleContext())
+    assert "graveyard_entries" not in meta and "money" in meta
+
+
+def test_malformed_es2_partial_or_empty(msc, tmp_path: Path) -> None:
+    d = make_msc_save(tmp_path / "save")
+    good = ES2Writer().float("PlayerMoney", 10.0).to_bytes()
+    (d / "defaultES2File.txt").write_bytes(good + b"\x7e\x05Stats\xff\xff")
+    (d / "graveyard.txt").write_bytes(b"\x00\x01garbage")
+    meta = msc.extract_metadata(d, SimpleContext())
+    assert set(meta) == {"money"}
+    (d / "defaultES2File.txt").write_bytes(b"")
+    assert msc.extract_metadata(d, SimpleContext()) == {}
+
+
+def test_validate_and_notices(msc, tmp_path: Path) -> None:
+    d = make_msc_save(tmp_path / "save")
+    ctx = SimpleContext()
+    assert msc.validate(d, ctx) == ["Steam Cloud is enabled for this game"]
+    notices = msc.restore_notices(d, ctx)
+    assert len(notices) == 2 and notices[0].startswith("Steam Cloud is on.")
+    (d / "steam_autocloud.vdf").unlink()
+    (d / "defaultES2File.txt").unlink()
+    assert msc.validate(d, ctx) == ["No main save file found (new game, or the character died?)"]
+    assert msc.restore_notices(d, ctx) == [
+        "Make sure My Summer Car is fully closed (not just in the menu)."
+    ]
