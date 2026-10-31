@@ -1453,7 +1453,7 @@ warning text is returned.
 ---
 
 ### P03: Storage · branch `phase-03-storage` · needs P02
-- [ ] **T03.1** `core/storage.py`: `write_archive`, `verify_archive`, `read_manifest`, `extract_members`
+- [x] **T03.1** `core/storage.py`: `write_archive`, `verify_archive`, `read_manifest`, `extract_members`
   (§8).
 - [ ] **T03.2** Test helpers that craft malicious tars (traversal, absolute, symlink, hardlink) **with mode
   `w:zst`**.
