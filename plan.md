@@ -1582,7 +1582,7 @@ folder. This is the first time Saver writes to the user's data.)
 - [x] **T11.6** `banner.py` + the startup notices / retention / module-error banners.
 - [x] **T11.7** `dialogs/backup_dialog.py` (§15.3) incl. the duplicate prompt and the "Keep forever" box.
 - [x] **T11.8** GUI tests (MainWindow, table, star toggle, BackupDialog) with pytest-qt offscreen.
-- [ ] **T11.9** Version 0.3.0.
+- [x] **T11.9** Version 0.3.0.
 **Acceptance:** GUI tests are green. A manual offscreen screenshot isn't required. The agent launches
 `./saver` against `SAVER_DATA_DIR=/tmp/saver-agent-check` and confirms it starts and exits cleanly (close via
 timeout: `timeout 5 ./saver; echo $?` → 124 is acceptable, and no traceback appears in the log).
