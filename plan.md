@@ -1528,7 +1528,7 @@ after (assert with a hash snapshot).
 ---
 
 ### P09: Retention · branch `phase-09-retention` · needs P08
-- [ ] **T09.1** `core/retention.py` `decide` (§12.1).
+- [x] **T09.1** `core/retention.py` `decide` (§12.1).
 - [ ] **T09.2** `SaverService.apply_retention` + wire it into startup, backup, delete, star/unstar and the
   settings change (§12.2). `retention_status()`.
 - [ ] **T09.3** Notices for new marks and startup purges (§12.3), surfaced via `BackupResult.warnings` and
