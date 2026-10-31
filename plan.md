@@ -1468,7 +1468,7 @@ warning text is returned.
 - [x] **T04.2** `platform/linux.py` (§9.2) with an injectable `proc_root: Path = Path("/proc")` and an
   injectable `home`.
 - [x] **T04.3** `platform/vdf.py` (§9.3).
-- [ ] **T04.4** `platform/steam.py` (§9.4).
+- [x] **T04.4** `platform/steam.py` (§9.4).
 - [ ] **T04.5** `tests/builders/fake_steam.py` + tests (§16.4 rows vdf/steam/platform).
 - [ ] **T04.6** Read-only real check (no writes), with output pasted into the commit body:
   `.venv/bin/python -c "from saver.platform import get_platform; from saver.platform.steam import *; p=get_platform(); libs=library_paths(p.default_steam_roots()); print(libs); print(proton_user_dir(516750, libs))"`
