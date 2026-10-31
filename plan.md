@@ -1605,7 +1605,7 @@ timeout: `timeout 5 ./saver; echo $?` → 124 is acceptable, and no traceback ap
 ### P12: GUI actions (restore, delete, settings, reload) · branch `phase-12-gui-actions` · needs Gate C · ends at 🧑 **Gate D**
 - [x] **T12.1** `dialogs/restore_dialog.py` (§15.4) incl. the live game-running timer and the checkbox
   semantics.
-- [ ] **T12.2** `dialogs/delete_dialog.py` (§15.5) incl. starred gating and multi-select.
+- [x] **T12.2** `dialogs/delete_dialog.py` (§15.5) incl. starred gating and multi-select.
 - [ ] **T12.3** `dialogs/settings_dialog.py` (§15.6), all 4 tabs, incl. the retention preview and module
   reload.
 - [ ] **T12.4** Context menu + keyboard shortcuts (§15.2). Wire up the toolbar actions.
