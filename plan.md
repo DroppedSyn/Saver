@@ -1533,7 +1533,7 @@ after (assert with a hash snapshot).
   settings change (§12.2). `retention_status()`.
 - [x] **T09.3** Notices for new marks and startup purges (§12.3), surfaced via `BackupResult.warnings` and
   `startup_notices`.
-- [ ] **T09.4** All retention rows of §16.4 (pure + through the engine with `FrozenClock`).
+- [x] **T09.4** All retention rows of §16.4 (pure + through the engine with `FrozenClock`).
 **Acceptance:** the simulated 70-day test (create 12 → advance 59 days → nothing purged → advance 2 days →
 exactly 2 purged, and the events are present) passes.
 
