@@ -1606,7 +1606,7 @@ timeout: `timeout 5 ./saver; echo $?` → 124 is acceptable, and no traceback ap
 - [x] **T12.1** `dialogs/restore_dialog.py` (§15.4) incl. the live game-running timer and the checkbox
   semantics.
 - [x] **T12.2** `dialogs/delete_dialog.py` (§15.5) incl. starred gating and multi-select.
-- [ ] **T12.3** `dialogs/settings_dialog.py` (§15.6), all 4 tabs, incl. the retention preview and module
+- [x] **T12.3** `dialogs/settings_dialog.py` (§15.6), all 4 tabs, incl. the retention preview and module
   reload.
 - [ ] **T12.4** Context menu + keyboard shortcuts (§15.2). Wire up the toolbar actions.
 - [ ] **T12.5** Retention banner actions (Show / Delete now) and the post-backup info dialog (§12.3).
