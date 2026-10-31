@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Saver launcher: runs the app from the project venv. No activation needed.
+set -euo pipefail
+HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+PY="$HERE/.venv/bin/python"
+if [[ ! -x "$PY" ]]; then
+  echo "Saver is not installed. Run: $HERE/installer.sh" >&2
+  exit 1
+fi
+export SAVER_HOME="$HERE"
+exec "$PY" -m saver "$@"
