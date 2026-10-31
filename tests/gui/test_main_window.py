@@ -11,8 +11,9 @@ from saver.ui.backup_table import (
     ID_ROLE,
 )
 from saver.ui.dialogs.backup_dialog import BackupDialog
+from saver.ui.game_list import SUBTITLE_ROLE
 from tests.builders.es2_builder import make_msc_save
-from tests.gui.conftest import wait_idle
+from tests.gui.conftest import plain, wait_idle
 
 pytestmark = pytest.mark.gui
 
@@ -29,15 +30,21 @@ def test_opens_with_rows(make_window, svc, env) -> None:
     w = make_window()
     assert w.windowTitle() == "Saver"
     assert w.game_model.rowCount() == 1
-    assert w.game_model.index(0).data() == "My Summer Car  (2)"
+    assert w.game_model.index(0).data() == "My Summer Car"
+    assert w.game_model.index(0).data(SUBTITLE_ROLE) == "2 backups"
     assert w.proxy.rowCount() == 2
-    assert [_cell(w, i, C_LABEL) for i in range(2)] == ["second", "first"]  # newest first
+    assert [_cell(w, i, C_LABEL) for i in range(2)] == [
+        "● Current  second",
+        "first",
+    ]  # newest first
     assert _cell(w, 0, 5) == "50.00 mk"
     assert str(env.save_dir) in w.header_path.text()
     assert "6 files" in w.header_stats.text()
     assert "Steam Cloud is enabled" in w.header_warn.text()
     assert w.act_backup.isEnabled()
-    assert not w.act_restore.isEnabled() and "next phase" in w.act_restore.toolTip()
+    assert not w.act_restore.isEnabled()  # nothing selected yet
+    w.select_backup(b.id)
+    assert w.act_restore.isEnabled() and w.act_delete.isEnabled() and w.act_settings.isEnabled()
     assert {a.id, b.id} == {r.id for r in w.model.records}
 
 
@@ -64,10 +71,10 @@ def test_backup_flow_and_duplicate_prompt(qtbot, make_window, svc) -> None:
     w.start_backup("my_summer_car", "default", "gate C", "", True)
     qtbot.waitUntil(lambda: len(svc.backups()) == 1, timeout=5000)
     wait_idle(qtbot, w)
-    assert w.status_label.text().startswith("Backed up (")
-    assert _cell(w, 0, C_STAR) == "★" and _cell(w, 0, C_LABEL) == "gate C"
+    assert w.status_label.text().startswith("Backup created · ")
+    assert _cell(w, 0, C_STAR) == "★" and _cell(w, 0, C_LABEL) == "● Current  gate C"
     assert w.details.record is not None and w.details.record.label == "gate C"
-    assert w.game_model.index(0).data() == "My Summer Car  (1)"
+    assert w.game_model.index(0).data(SUBTITLE_ROLE) == "1 backup"
     w.answers = [False]
     w.start_backup("my_summer_car", "default", "", "", False)
     wait_idle(qtbot, w)
@@ -133,7 +140,7 @@ def test_details_edit_persists(qtbot, make_window, svc) -> None:
     w.details._emit_edit()
     assert svc.get(r.id).label == "new label"
     assert svc.get(r.id).notes == "some notes"
-    assert _cell(w, 0, C_LABEL) == "new label"
+    assert _cell(w, 0, C_LABEL) == "● Current  new label"
 
 
 def test_filters_and_search(make_window, svc, env) -> None:
@@ -180,7 +187,7 @@ def test_banners(make_window, svc, env) -> None:
     s.retention.keep = 1
     svc.update_settings(s)
     w = make_window()
-    keys = w.banners.keys()
+    keys = w.banners.visible_keys()
     assert "startup-0-module_errors" in keys and "retention" in keys
     assert not any(k.endswith("-retention") for k in keys)  # live banner instead
     b = w.banners.banner("startup-0-module_errors")
@@ -190,7 +197,7 @@ def test_banners(make_window, svc, env) -> None:
     assert w.banners.banner("retention").text().startswith("2 backup(s) are beyond the newest 1")
     w.banners.banner("retention").close_button.click()
     w._refresh_banners()
-    assert "retention" not in w.banners.keys()  # noqa: SIM118  # dismissed for the session
+    assert "retention" not in w.banners.visible_keys()  # dismissed for the session
 
 
 def test_not_found_row(make_window, env) -> None:
@@ -198,14 +205,14 @@ def test_not_found_row(make_window, env) -> None:
 
     shutil.rmtree(env.steam.user_dirs[516750].parents[3])
     w = make_window()
-    assert w.game_model.index(0).data() == "My Summer Car\nnot found"
-    assert "not found" in w.header_title.text()
+    assert w.game_model.index(0).data(SUBTITLE_ROLE) == "Save folder not found"
+    assert "not found" in w.header_sub.text()
     assert not w.act_backup.isEnabled()
 
 
 def test_state_persists(qtbot, make_window, svc, env) -> None:
     w = make_window()
-    w.resize(1000, 640)
+    w.resize(1400, 800)
     w.show()
     qtbot.waitExposed(w)
     w.split.setSizes([300, 700])
@@ -214,7 +221,8 @@ def test_state_persists(qtbot, make_window, svc, env) -> None:
     w2.show()
     qtbot.waitExposed(w2)
     assert w2._wanted_game == "my_summer_car/default"
-    assert abs(w2.split.sizes()[0] - w.split.sizes()[0]) <= 2
+    want = w.split.sizes()[0]
+    qtbot.waitUntil(lambda: abs(w2.split.sizes()[0] - want) <= 2, timeout=2000)
     assert (env.data / "ui-state.ini").exists()
 
 
@@ -264,7 +272,7 @@ def test_menu_bar_structure(make_window) -> None:
     assert shortcuts["Edit label…"] == "F2"
     toolbar = [a.text().replace("&", "") for a in w.toolbar.actions() if not a.isSeparator()]
     assert toolbar == ["Back up now", "Restore…", "Refresh", "Settings…"]
-    assert not w.act_restore.isEnabled() and not w.act_delete.isEnabled()
+    assert not w.act_restore.isEnabled() and not w.act_delete.isEnabled()  # no selection
 
 
 def test_star_action_on_selection(qtbot, make_window, svc, env) -> None:
@@ -307,7 +315,7 @@ def test_edit_label_action(qtbot, make_window, svc) -> None:
 def test_about(make_window) -> None:
     w = make_window()
     w.act_about.trigger()
-    assert w.messages[-1][1] == "About Saver" and "0.3.0" in w.messages[-1][2]
+    assert w.messages[-1][1] == "About Saver" and "0.4.0" in w.messages[-1][2]
 
 
 def test_backups_left_column(make_window, svc, env) -> None:
@@ -343,3 +351,35 @@ def test_backups_left_column(make_window, svc, env) -> None:
 def test_marked_filter_button_label(make_window) -> None:
     w = make_window()
     assert w.filter_buttons[FILTER_MARKED].text() == "Marked for deletion"
+
+
+def test_current_marker_follows_live_save(qtbot, make_window, svc, env) -> None:
+    from PySide6.QtCore import Qt
+
+    a = svc.create_backup("my_summer_car", label="A").record
+    env.clock.advance(minutes=1)
+    make_msc_save(env.save_dir, money=77.0)
+    b = svc.create_backup("my_summer_car").record  # no label
+    w = make_window()
+    rows = {w.proxy.index(i, 0).data(ID_ROLE): i for i in range(w.proxy.rowCount())}
+    assert _cell(w, rows[b.id], C_LABEL) == "● Current"
+    assert _cell(w, rows[a.id], C_LABEL) == "A"
+    assert w.proxy.index(rows[b.id], 1).data(Qt.ItemDataRole.FontRole).bold()
+    assert w.proxy.index(rows[a.id], 1).data(Qt.ItemDataRole.FontRole) is None
+    assert plain(w.header_current).startswith("● Current save matches the backup from")
+    # options.txt (settings) doesn't affect the match
+    (env.save_dir / "options.txt").write_bytes(b"changed graphics")
+    w.refresh()
+    assert w.model.current_id == b.id
+    # a new in-game save → nothing matches
+    make_msc_save(env.save_dir, money=1.0)
+    w.refresh()
+    assert w.model.current_id is None
+    assert plain(w.header_current).startswith("○ Current save isn't backed up yet")
+    # restoring A (default files) makes A current
+    w.start_restore(
+        a.id, ["defaultES2File.txt", "graveyard.txt", "items.txt", "meshsave.txt"], True
+    )
+    qtbot.waitUntil(lambda: w.model.current_id == a.id, timeout=5000)
+    wait_idle(qtbot, w)
+    assert "(A)" in plain(w.header_current)

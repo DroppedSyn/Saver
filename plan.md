@@ -1374,7 +1374,7 @@ P00 ─► 🧑A ─► P01 ─┬─► P02 ─► P03 ────────
                    ├─► P04 ─┐                  │
                    └─► P05 ─┴─► P06 ───────────┼─► P07 ─► P08 ─► P09 ─► P10 ─► 🧑B
                                                │
-P10 ─► 🧑B ─► P11 ─► 🧑C ─► P12 ─► 🧑D ─► P13 ─► 🧑E (release)
+P10 ─► 🧑B ─► P11 ─► 🧑C ─► P12 ─► 🧑D ─► P12b ─► 🧑D2 ─► P13 ─► 🧑E (release)
 ```
 P02, P04 and P05 may run in parallel after P01 (separate branches, no shared files except
 `models.py`/`errors.py`, which P01 owns). Everything else is sequential.
@@ -1603,15 +1603,15 @@ timeout: `timeout 5 ./saver; echo $?` → 124 is acceptable, and no traceback ap
 ---
 
 ### P12: GUI actions (restore, delete, settings, reload) · branch `phase-12-gui-actions` · needs Gate C · ends at 🧑 **Gate D**
-- [ ] **T12.1** `dialogs/restore_dialog.py` (§15.4) incl. the live game-running timer and the checkbox
+- [x] **T12.1** `dialogs/restore_dialog.py` (§15.4) incl. the live game-running timer and the checkbox
   semantics.
-- [ ] **T12.2** `dialogs/delete_dialog.py` (§15.5) incl. starred gating and multi-select.
-- [ ] **T12.3** `dialogs/settings_dialog.py` (§15.6), all 4 tabs, incl. the retention preview and module
+- [x] **T12.2** `dialogs/delete_dialog.py` (§15.5) incl. starred gating and multi-select.
+- [x] **T12.3** `dialogs/settings_dialog.py` (§15.6), all 4 tabs, incl. the retention preview and module
   reload.
-- [ ] **T12.4** Context menu + keyboard shortcuts (§15.2). Wire up the toolbar actions.
-- [ ] **T12.5** Retention banner actions (Show / Delete now) and the post-backup info dialog (§12.3).
-- [ ] **T12.6** GUI tests for RestoreDialog, DeleteDialog and Settings (§16.4).
-- [ ] **T12.7** Version 0.4.0.
+- [x] **T12.4** Context menu + keyboard shortcuts (§15.2). Wire up the toolbar actions.
+- [x] **T12.5** Retention banner actions (Show / Delete now) and the post-backup info dialog (§12.3).
+- [x] **T12.6** GUI tests for RestoreDialog, DeleteDialog and Settings (§16.4).
+- [x] **T12.7** Version 0.4.0.
 **Acceptance:** GUI tests are green, and a full offscreen flow test passes: backup → restore (with the
 checkbox) → pre-restore row appears → delete.
 
@@ -1631,7 +1631,47 @@ checkbox) → pre-restore row appears → delete.
 
 ---
 
-### P13: Polish and release · branch `phase-13-polish` · needs Gate D · ends at 🧑 **Gate E**
+### P12b: UI kit refactor · branch `phase-12b-uikit` · needs Gate D · ends at 🧑 **Gate D2**
+*(Added 2026-11-01 at the user's request; see §18.)*
+**Goal:** split the GUI into a reusable, app-independent `uikit` package plus thin Saver-specific components,
+with **no visible or behavioral change**. The kit stays in this repo for now (extract to its own repo/package
+when a second project uses it).
+- [ ] **T12b.1** Create `src/uikit/` (same distribution; add it to `[tool.hatch.build.targets.wheel] packages`
+  with a §18 note). Rule: `uikit` imports only PySide6 + stdlib, **never `saver`**. Extend
+  `tests/test_layering.py` to enforce it (and that `saver.core`/`saver.cli` never import `uikit`).
+- [ ] **T12b.2** Move the generic pieces into `uikit` with clean, documented APIs: `uikit.theme` (palette-derived
+  tokens, font setup, button/pill/indicator/banner styles, soft selection), `uikit.workers`
+  (`run_in_background`, UI-thread relay), `uikit.widgets` (`BannerArea`/`Banner`, `SectionTitle`, `PillGroup`,
+  `EmptyState` overlay, `TwoLineDelegate`), `uikit.state` (`WindowState`: geometry/splitters/header persistence
+  via `QSettings`), `uikit.busy` (status-bar busy/progress controller), `uikit.formatting` (sizes, dates).
+- [ ] **T12b.3** `uikit.actions`: an action registry. Each action is declared once (id, text, icon, shortcut,
+  tooltip, `enabled_when` predicate) and placed into menu bar, toolbar and context menus from that declaration;
+  one `update()` re-evaluates enabled states.
+- [ ] **T12b.4** Decompose `MainWindow` into Saver components: `HeaderPanel`, `FilterBar`, `BackupsView`
+  (table + proxy + empty state), `ActionsController`, and one controller per flow (`BackupFlow`,
+  `RestoreFlow`, `DeleteFlow`, `SettingsFlow`). `MainWindow` becomes composition and wiring (target ≤ ~200
+  lines).
+- [ ] **T12b.5** Dialogs take plain data plus callables instead of `SaverService` where practical (e.g.
+  `RestoreDialog(plan, is_running=…)`). Message/ask hooks go through one injectable `Prompter` (tests use a
+  fake).
+- [ ] **T12b.6** Tests: unit tests for every `uikit` component (no Saver imports in those tests); all existing
+  GUI tests still pass, adapted only where internals moved. Re-render the offscreen screenshots (Breeze Dark
+  palette + light) and compare them with the pre-refactor ones; differences must be explained.
+- [ ] **T12b.7** `src/uikit/README.md`: what's in the kit, a minimal example app, theming rules. Version 0.5.0.
+**Acceptance:** layering test proves `uikit` is Saver-free; full suite green (incl. `slow`); screenshots match
+the pre-refactor look; `MainWindow` is a thin composition.
+
+**🧑 Gate D2: "Nothing changed (visibly)"** (`docs/testing/GATE-D2.md`)
+| # | Action | Expected |
+|---|---|---|
+| D2-1 | `./saver`, look around the main window and every dialog | Looks and behaves exactly as at the end of Gate D |
+| D2-2 | Back up, star/unstar, edit a label, restore (with the checkbox), delete | All work as before |
+| D2-3 | Menus, toolbar, context menu, shortcuts (Ctrl+B/R/D, F2, Del, F5, Ctrl+1/2/3, Ctrl+,) | All present and working |
+| D2-4 | Skim `src/uikit/README.md` | Clear enough to reuse the kit in another project |
+
+---
+
+### P13: Polish and release · branch `phase-13-polish` · needs Gate D2 · ends at 🧑 **Gate E**
 - [ ] **T13.1** `adopt_orphans` (§11.10) + `./saver check --adopt-orphans` + a GUI integrity banner
   ("N untracked archives found · Import").
 - [ ] **T13.2** README: install, run, CLI reference, writing a module (a complete minimal example module),
@@ -1670,7 +1710,8 @@ checkbox) → pre-restore row appears → delete.
 | P09 | ☑ | ☑ | – | – |
 | P10 | ☑ | ☑ | B | ☑ 2026-10-31 |
 | P11 | ☑ | ☑ | C | ☑ 2026-11-01 |
-| P12 | ☐ | ☐ | D | ☐ ____ |
+| P12 | ☑ | ☑ | D | ☑ 2026-11-01 |
+| P12b | ☐ | ☐ | D2 | ☐ ____ |
 | P13 | ☐ | ☐ | E | ☐ ____ |
 
 ---
@@ -1764,3 +1805,40 @@ checkbox) → pre-restore row appears → delete.
   how many more backups (manual or pre-restore) until each is marked (`keep − position` among the
   location's unstarred backups; newest = keep). Blank for starred/marked. The tooltip uses the current
   keep/grace settings. The "Marked" filter button is renamed "Marked for deletion". C10 passed; C11 added.
+- 2026-11-01 · P12 · GUI actions notes: Settings → Modules → **Reload modules** first applies the dialog
+  (so newly added folders count), then reloads on the UI thread (it's fast; the service refuses while busy)
+  rather than in a worker. A bogus save-dir override shows the game row as "not found" with the bogus path
+  in the header. Double-clicking a not-found game opens Settings → Steam. Double-clicking a backup row opens
+  Restore. "Delete now" on the retention banner asks first, then deletes the marked backups (starred ones are
+  never marked). Marked backups can still be restored. Restore is disabled for backups whose archive is missing.
+- 2026-11-01 · P12 · User request: show which backup is the **current** save.
+  `SaverService.current_backup_id(module, location)` returns the newest backup whose restore-default files
+  (game state: for MSC `defaultES2File`/`items`/`meshsave`/`graveyard`) have the same sha256 as the live files.
+  Settings/trophies are ignored, so a graphics change doesn't hide the match. The table shows "● Current" +
+  a bold row; the header shows "● Current save matches the backup from …" or "○ Current save isn't backed up
+  yet". It's recomputed on every table refresh (hashes the live files; ~2 MB for MSC). Gate D step D11 added.
+- 2026-11-01 · plan · Games with several save slots: v1 handles them by returning one `SaveLocation` per slot
+  from `locate()` (each gets its own list, retention and "current" marker; no core change). Slot metadata or
+  per-slot loadability would need a module API v2. Deferred until a module actually needs it.
+- 2026-11-01 · P12 · **UI polish pass (user request: "a bit alpha-looking").** This deviates from §15.9
+  ("no custom stylesheets beyond the banner tint"), with the user's authorization. Facts found: PySide6's
+  bundled Qt runs the **Fusion** style (no Breeze plugin) but picks up the Breeze Dark palette via the portal,
+  and falls back to "Sans Serif 9pt" instead of KDE's Noto Sans 10. New `ui/theme.py`: sets the KDE/Noto
+  font; all colours come from the live palette (muted/faint text = text mixed toward base; accent = highlight),
+  so light and dark both hold. Small local stylesheets only: primary "Back up now"/"Restore"/"Back up"
+  buttons (accent fill), filter pills, banner left-edge tint, and checkbox indicators in dialogs (Fusion's are
+  nearly invisible on dark; check mark = `ui/assets/check.svg`). Hierarchy: large bold game title + muted
+  location, faint path, section titles (GAMES / BACKUP / FILES …), two-line games list (custom delegate),
+  taller table rows, muted secondary columns, current-row tint. Copy: dates "1 Nov 2026, 05:30", "Type:
+  Manual / Before restore", single compressed size (original in the tooltip), empty states. Fixes found
+  on the way: a long location label forced the window wider (now wraps); closing the window while an
+  operation runs now waits for it to finish; GUI tests drain background workers before teardown (a
+  segfault was seen once when a failing test left a worker running).
+- 2026-11-01 · P12 · Feedback "tone down the blue, it's large and harsh": selections in the games list, table
+  and file lists now use `soft_accent()` (30% accent blended into the background) with normal text instead of
+  the saturated highlight. Primary buttons are a light accent tint with an accent outline (no solid fill).
+  Pills and the Current-row tint are lighter. The restore dialog's file column stretches (no clipping).
+- 2026-11-01 · plan · **Phase P12b (UI kit refactor) added** at the user's request, scheduled after Gate D and
+  before P13. The aim is a reusable, Saver-free `uikit` package (kept in-repo until a second project needs it)
+  and a decomposed `MainWindow`, with no visible change, verified by Gate D2. P13 now depends on Gate D2.
+- 2026-11-01 · Gate D · Passed (all steps incl. D11 current marker and D12 look). The user discovered the right-click menu and liked it; Delete stays off the toolbar.

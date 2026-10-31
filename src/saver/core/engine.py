@@ -527,6 +527,27 @@ class SaverService:
                 return r
         return None
 
+    def current_backup_id(self, module_id: str, location_id: str) -> str | None:
+        """Newest backup whose game-state files equal the save on disk right now, if any.
+
+        Compares only files that are restored by default (restore_default=True), so e.g. a changed
+        graphics setting doesn't hide the match. Returns None if the location can't be read.
+        """
+        try:
+            module = self._module(module_id)
+            loc = self._find_location(module, location_id)
+            files, _ = resolve_files(module, Path(loc.path))
+            live = {f.rel: sha256_file(f.abs)[0] for f in files if f.spec.restore_default}
+        except SaverError, OSError:
+            return None
+        if not live:
+            return None
+        for r in self.ledger.group(module_id, location_id):
+            want = {fe.path: fe.sha256 for fe in r.files if fe.restore_default}
+            if want == live:
+                return r.id
+        return None
+
     # ---- backup ------------------------------------------------------------------------------
 
     def create_backup(

@@ -33,6 +33,9 @@ def run_gui() -> int:
     app.setOrganizationName("Saver")
     app.setDesktopFileName("saver")
     app.setWindowIcon(QIcon.fromTheme("document-save"))
+    from saver.ui.theme import apply_app_theme
+
+    apply_app_theme(app)
     started = time.monotonic()
     try:
         service = SaverService.open(lock_role="gui")

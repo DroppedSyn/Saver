@@ -9,17 +9,24 @@ from PySide6.QtCore import (
     QSortFilterProxyModel,
     Qt,
 )
-from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QFont
 
 from saver.core.models import BackupKind, BackupRecord
-from saver.ui.formatting import human_size, local_time, size_pair
+from saver.ui import theme
+from saver.ui.formatting import human_size, local_date, local_time
 
-COLS = ["★", "Created", "Label", "Kind", "Size", "Money", "Days", "Retention", "Backups left"]
+COLS = ["★", "Created", "Label", "Type", "Size", "Money", "Days", "Retention", "Backups left"]
 C_STAR, C_CREATED, C_LABEL, C_KIND, C_SIZE, C_MONEY, C_DAYS, C_RET, C_LEFT = range(len(COLS))
 SORT_ROLE = Qt.ItemDataRole.UserRole + 10
 ID_ROLE = Qt.ItemDataRole.UserRole + 11
 FILTER_ALL, FILTER_STARRED, FILTER_MARKED = "all", "starred", "marked"
+CURRENT_MARK = "● Current"
+KIND_MANUAL = "Manual"
+KIND_PRE = "Before restore"
+CURRENT_TOOLTIP = (
+    "This backup's save files are identical to the save on disk right now "
+    "(settings and trophies aren't compared)."
+)
 
 
 def _meta_value(r: BackupRecord, key: str) -> tuple[str, Any]:
@@ -34,7 +41,7 @@ def retention_text(r: BackupRecord) -> str:
     if r.starred:
         return "Kept forever"
     if r.is_marked and r.retention.delete_after:
-        return "Deletes " + local_time(r.retention.delete_after)[:11]
+        return "Deletes " + local_date(r.retention.delete_after)
     return "Safe"
 
 
@@ -61,6 +68,7 @@ class BackupTableModel(QAbstractTableModel):
         self.keep = 10
         self.grace_days = 60
         self.left: dict[str, int] = {}
+        self.current_id: str | None = None
 
     def set_records(
         self,
@@ -68,6 +76,7 @@ class BackupTableModel(QAbstractTableModel):
         missing: set[str] | None = None,
         keep: int = 10,
         grace_days: int = 60,
+        current_id: str | None = None,
     ) -> None:
         """Replace all rows. keep/grace_days are the retention settings (Backups left column)."""
         self.beginResetModel()
@@ -75,6 +84,7 @@ class BackupTableModel(QAbstractTableModel):
         self.missing = set(missing or ())
         self.keep = keep
         self.grace_days = grace_days
+        self.current_id = current_id
         self.left = backups_left(self.records, keep)
         self.endResetModel()
 
@@ -120,11 +130,13 @@ class BackupTableModel(QAbstractTableModel):
             if c == C_CREATED:
                 return local_time(r.created_at)
             if c == C_LABEL:
+                if r.id == self.current_id:
+                    return f"{CURRENT_MARK}  {r.label}" if r.label else CURRENT_MARK
                 return r.label
             if c == C_KIND:
-                return "Pre-restore" if r.kind == BackupKind.PRE_RESTORE else "Manual"
+                return KIND_PRE if r.kind == BackupKind.PRE_RESTORE else KIND_MANUAL
             if c == C_SIZE:
-                return size_pair(r.archive_size, r.total_size)
+                return human_size(r.archive_size)
             if c == C_MONEY:
                 return _meta_value(r, "money")[0]
             if c == C_DAYS:
@@ -152,20 +164,35 @@ class BackupTableModel(QAbstractTableModel):
                 return int(Qt.AlignmentFlag.AlignCenter)
         if role == Qt.ItemDataRole.ForegroundRole:
             if missing:
-                return QApplication.palette().color(
-                    QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text
-                )
-            if c == C_RET and r.is_marked and not r.starred:
-                return QColor("#da4453")
-            if c == C_STAR and r.starred:
-                return QColor("#f67400")
+                return theme.faint()
+            if c == C_RET:
+                if r.starred:
+                    return theme.accent()
+                return theme.DANGER if r.is_marked else theme.muted()
+            if c == C_STAR:
+                return theme.STAR if r.starred else theme.faint()
+            if c in (C_KIND, C_SIZE, C_DAYS, C_LEFT):
+                return theme.muted()
+        if role == Qt.ItemDataRole.BackgroundRole and r.id == self.current_id:
+            return theme.tint(theme.accent(), 26)
+        if role == Qt.ItemDataRole.FontRole and r.id == self.current_id:
+            font = QFont()
+            font.setBold(True)
+            return font
         if role == Qt.ItemDataRole.ToolTipRole:
+            if c == C_LABEL and r.id == self.current_id:
+                return CURRENT_TOOLTIP + (f"\n\n{r.notes[:500]}" if r.notes else "")
             if missing:
                 return "The archive file for this backup is missing (it can only be deleted)."
             if c == C_STAR:
                 return "Kept forever (click to unstar)" if r.starred else "Click to keep forever"
             if c == C_SIZE:
-                return f"Archive {human_size(r.archive_size)}, original {human_size(r.total_size)}"
+                return (
+                    f"Compressed {human_size(r.archive_size)} · original "
+                    f"{human_size(r.total_size)} in {r.file_count} files"
+                )
+            if c == C_KIND and r.kind == BackupKind.PRE_RESTORE:
+                return "Made automatically just before a restore overwrote the save"
             if c == C_RET and r.is_marked:
                 when = local_time(r.retention.delete_after)
                 return f"Beyond the newest backups; deleted automatically on {when}"

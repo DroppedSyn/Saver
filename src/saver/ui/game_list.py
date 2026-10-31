@@ -4,13 +4,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QAbstractListModel, QModelIndex, QPersistentModelIndex, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QAbstractListModel, QModelIndex, QPersistentModelIndex, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPalette, QPixmap
+from PySide6.QtWidgets import QApplication, QStyle, QStyledItemDelegate, QStyleOptionViewItem
+
+from saver.ui import theme
 
 FOUND, NOT_FOUND, ERROR = "found", "not_found", "error"
 _COLORS = {FOUND: "#27ae60", NOT_FOUND: "#95a5a6", ERROR: "#da4453"}
 KEY_ROLE = Qt.ItemDataRole.UserRole + 1
 STATUS_ROLE = Qt.ItemDataRole.UserRole + 2
+SUBTITLE_ROLE = Qt.ItemDataRole.UserRole + 3
 
 
 @dataclass(slots=True)
@@ -42,6 +46,93 @@ def _dot(color: str) -> QIcon:
     return QIcon(pm)
 
 
+def subtitle(r: GameRow) -> str:
+    """Second line under the game name."""
+    if r.status == ERROR:
+        return "Module error"
+    if r.status == NOT_FOUND:
+        return "Save folder not found"
+    if r.backup_count == 0:
+        return "No backups yet"
+    return f"{r.backup_count} backup{'s' if r.backup_count != 1 else ''}"
+
+
+class GameDelegate(QStyledItemDelegate):
+    """Two-line rows: status dot, bold game name, muted subtitle."""
+
+    PAD = 8
+
+    def sizeHint(
+        self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
+    ) -> QSize:
+        fm = option.fontMetrics
+        return QSize(option.rect.width(), fm.height() * 2 + self.PAD * 2 + 2)
+
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        style = opt.widget.style() if opt.widget else QApplication.style()
+        opt.text = ""
+        opt.icon = QIcon()
+        style.drawPrimitive(QStyle.PrimitiveElement.PE_PanelItemViewItem, opt, painter, opt.widget)
+        selected = bool(opt.state & QStyle.StateFlag.State_Selected)
+        status = index.data(STATUS_ROLE)
+        r = opt.rect.adjusted(self.PAD, self.PAD, -self.PAD, -self.PAD)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        dot = 9
+        fm = opt.fontMetrics
+        cy = r.top() + fm.height() // 2
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(_COLORS.get(status, _COLORS[NOT_FOUND])))
+        painter.drawEllipse(r.left(), cy - dot // 2, dot, dot)
+        x = r.left() + dot + self.PAD
+        name_font = QFont(opt.font)
+        name_font.setWeight(QFont.Weight.DemiBold)
+        fg = opt.palette.color(
+            QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text
+        )
+        painter.setFont(name_font)
+        painter.setPen(fg)
+        w = r.right() - x
+        painter.drawText(
+            x,
+            r.top(),
+            w,
+            fm.height(),
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            QFontMetrics(name_font).elidedText(str(index.data()), Qt.TextElideMode.ElideRight, w),
+        )
+        sub = str(index.data(SUBTITLE_ROLE) or "")
+        sub_color = QColor(fg)
+        if not selected:
+            sub_color = (
+                theme.WARN
+                if status == NOT_FOUND
+                else theme.DANGER
+                if status == ERROR
+                else theme.muted()
+            )
+        else:
+            sub_color.setAlpha(210)
+        painter.setFont(opt.font)
+        painter.setPen(sub_color)
+        painter.drawText(
+            x,
+            r.top() + fm.height() + 2,
+            w,
+            fm.height(),
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            fm.elidedText(sub, Qt.TextElideMode.ElideRight, w),
+        )
+        painter.restore()
+
+
 class GameListModel(QAbstractListModel):
     def __init__(self) -> None:
         super().__init__()
@@ -66,9 +157,9 @@ class GameListModel(QAbstractListModel):
             return None
         r = self.rows[index.row()]
         if role == Qt.ItemDataRole.DisplayRole:
-            if r.status == FOUND:
-                return f"{r.display_name}  ({r.backup_count})"
-            return f"{r.display_name}\n{'not found' if r.status == NOT_FOUND else 'error'}"
+            return r.display_name
+        if role == SUBTITLE_ROLE:
+            return subtitle(r)
         if role == Qt.ItemDataRole.DecorationRole:
             if r.status not in self._icons:
                 self._icons[r.status] = _dot(_COLORS[r.status])

@@ -442,3 +442,21 @@ def test_resolve_id_prefixes(svc, env) -> None:
     assert "at least 4" in (ei.value.hint or "")
     with pytest.raises(BackupNotFoundError):
         svc.resolve_id("ffff")
+
+
+def test_current_backup_id(svc, env) -> None:
+    assert svc.current_backup_id("my_summer_car", "default") is None  # no backups yet
+    a = svc.create_backup("my_summer_car").record
+    assert svc.current_backup_id("my_summer_car", "default") == a.id
+    env.clock.advance(minutes=1)
+    b = svc.create_backup("my_summer_car", allow_duplicate=True).record
+    assert svc.current_backup_id("my_summer_car", "default") == b.id  # newest identical wins
+    (env.save_dir / "trophies.txt").write_bytes(b"new trophy")  # not restore_default → ignored
+    assert svc.current_backup_id("my_summer_car", "default") == b.id
+    make_msc_save(env.save_dir, money=3.0)
+    assert svc.current_backup_id("my_summer_car", "default") is None
+    (env.save_dir / "graveyard.txt").unlink()
+    assert svc.current_backup_id("my_summer_car", "default") is None
+    assert svc.current_backup_id("nope", "default") is None
+    shutil.rmtree(env.save_dir)
+    assert svc.current_backup_id("my_summer_car", "default") is None
