@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "saver"
+dynamic = ["version"]
+description = "Modular game-save backup tool"
+requires-python = ">=3.14"
+dependencies = ["PySide6>=6.10,<7"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-qt>=4.4", "ruff>=0.7"]
+
+# Deliberately NO [project.scripts]: ./saver is the only entry point (§4).
+
+[tool.hatch.version]
+path = "src/saver/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/saver"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = ["data", ".venv"]
+
+[tool.ruff.format]
+# ruff >= 0.17 also formats code blocks in Markdown; plan.md/README.md must stay as written.
+exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PTH", "RUF", "ERA"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -m 'not slow'"
+markers = [
+  "slow: long-running (installer). Run explicitly with -m slow",
+  "gui: needs Qt (runs offscreen)",
+]

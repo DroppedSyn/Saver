@@ -1385,7 +1385,7 @@ P02, P04 and P05 may run in parallel after P01 (separate branches, no shared fil
 Tasks:
 - [x] **T00.1** `git init` has been done by the user. Verify `.gitignore` exists and covers §0.1.3. Add
   `docs/testing/.gitkeep`.
-- [ ] **T00.2** `pyproject.toml` exactly per §3. `src/saver/__init__.py` (`__version__ = "0.1.0"`).
+- [x] **T00.2** `pyproject.toml` exactly per §3. `src/saver/__init__.py` (`__version__ = "0.1.0"`).
 - [ ] **T00.3** `src/saver/__main__.py` per §4.3. Stub `cli.py` with `main(argv)` handling only `--version`
   (prints `saver 0.1.0`) and `--help`. Stub `ui/app.py` `run_gui()` that opens an empty `QMainWindow` titled
   "Saver".
