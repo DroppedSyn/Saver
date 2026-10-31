@@ -1,0 +1,176 @@
+"""Restore dialog (§15.4): file checklist, back-up-current checkbox, live game-running check."""
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QDialogButtonBox,
+    QHBoxLayout,
+    QLabel,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from saver.core.engine import RestorePlan, SaverService
+from saver.core.models import BackupKind
+from saver.ui.formatting import human_size, local_time
+
+CHECKBOX_TEXT = "Backup current save, which will be overwritten?"
+CAUTION_TEXT = "⚠ Your current save will be overwritten without a backup."
+EMPTY_TOOLTIP = "Nothing to back up, the save folder is empty"
+
+
+def _badge(differs: bool | None, exists: bool) -> str:
+    if not exists:
+        return "new"
+    return "differs" if differs else "same"
+
+
+class RestoreDialog(QDialog):
+    def __init__(
+        self,
+        service: SaverService,
+        backup_id: str,
+        parent: QWidget | None = None,
+        timer_ms: int = 2000,
+    ) -> None:
+        super().__init__(parent)
+        self.service = service
+        self.plan: RestorePlan = service.restore_plan(backup_id)
+        rec = self.plan.backup
+        self.setWindowTitle("Restore backup")
+        self.setMinimumWidth(620)
+        try:
+            module = service.get_module(rec.module_id)
+            self._game = module.display_name
+            self._can_check_running = bool(module.process_names)
+        except Exception:
+            self._game = rec.module_id
+            self._can_check_running = False
+        self._running_text = f"Close {self._game} before restoring"
+        self._static_blockers = [b for b in self.plan.blockers if b != self._running_text]
+        self._running = self.plan.game_running
+
+        lay = QVBoxLayout(self)
+        title = rec.label or "(no label)"
+        kind = "Pre-restore backup" if rec.kind == BackupKind.PRE_RESTORE else "Manual backup"
+        head = QLabel(f"<b>{title}</b><br>{kind} from {local_time(rec.created_at)}")
+        head.setTextFormat(Qt.TextFormat.RichText)
+        lay.addWidget(head)
+        meta = " · ".join(
+            f"{m.get('label', k)}: {m.get('display', m.get('value'))}"
+            for k, m in rec.game_meta.items()
+            if k in ("money", "days_passed")
+        )
+        if meta:
+            lay.addWidget(QLabel(meta))
+        target = QLabel(f"Restore into: {self.plan.target or '(save folder not found)'}")
+        target.setWordWrap(True)
+        target.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        lay.addWidget(target)
+
+        self.files = QTreeWidget()
+        self.files.setHeaderLabels(["File", "Size", "Role", "Current save"])
+        self.files.setRootIsDecorated(False)
+        self.items: dict[str, QTreeWidgetItem] = {}
+        for f in self.plan.files:
+            item = QTreeWidgetItem(
+                [f.path, human_size(f.size), f.role, _badge(f.differs, f.exists_in_target)]
+            )
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(
+                0, Qt.CheckState.Checked if f.restore_default else Qt.CheckState.Unchecked
+            )
+            item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self.files.addTopLevelItem(item)
+            self.items[f.path] = item
+        for c in range(4):
+            self.files.resizeColumnToContents(c)
+        self.files.itemChanged.connect(lambda *_: self._update())
+        lay.addWidget(self.files)
+
+        links = QHBoxLayout()
+        self.select_links = QLabel(
+            '<a href="all">Select all</a> · <a href="defaults">Defaults</a> · '
+            '<a href="none">None</a>'
+        )
+        self.select_links.linkActivated.connect(self.select)
+        links.addWidget(self.select_links)
+        links.addStretch(1)
+        lay.addLayout(links)
+
+        self.backup_box = QCheckBox(CHECKBOX_TEXT)
+        if self.plan.target_has_files:
+            self.backup_box.setChecked(True)
+        else:
+            self.backup_box.setChecked(False)
+            self.backup_box.setEnabled(False)
+            self.backup_box.setToolTip(EMPTY_TOOLTIP)
+        self.backup_box.toggled.connect(lambda *_: self._update())
+        lay.addWidget(self.backup_box)
+        self.caution = QLabel(CAUTION_TEXT)
+        self.caution.setStyleSheet("color: #da4453; font-weight: bold;")
+        lay.addWidget(self.caution)
+
+        self.warnings_label = QLabel()
+        self.warnings_label.setWordWrap(True)
+        self.warnings_label.setStyleSheet("color: #b37400;")
+        lay.addWidget(self.warnings_label)
+        self.blockers_label = QLabel()
+        self.blockers_label.setWordWrap(True)
+        self.blockers_label.setStyleSheet("color: #da4453; font-weight: bold;")
+        lay.addWidget(self.blockers_label)
+        self.warnings_label.setText("\n".join(f"⚠ {w}" for w in self.plan.warnings))
+        self.warnings_label.setVisible(bool(self.plan.warnings))
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
+        self.restore_button = buttons.addButton("Restore", QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        lay.addWidget(buttons)
+
+        self.timer = QTimer(self)
+        self.timer.setInterval(timer_ms)
+        self.timer.timeout.connect(self.recheck_running)
+        if self._can_check_running:
+            self.timer.start()
+        self._update()
+
+    # ---- state -------------------------------------------------------------------------------
+
+    def blockers(self) -> list[str]:
+        """Current blockers (static ones from the plan plus the live game-running check)."""
+        return self._static_blockers + ([self._running_text] if self._running else [])
+
+    def recheck_running(self) -> None:
+        """Re-check whether the game is running (called by the timer)."""
+        try:
+            self._running = self.service.is_game_running(self.plan.backup.module_id)
+        except Exception:
+            return
+        self._update()
+
+    def selected_files(self) -> list[str]:
+        """Ticked file paths."""
+        return [p for p, it in self.items.items() if it.checkState(0) == Qt.CheckState.Checked]
+
+    def backup_current(self) -> bool:
+        """Whether to back up the current save first."""
+        return self.backup_box.isEnabled() and self.backup_box.isChecked()
+
+    def select(self, which: str) -> None:
+        """'all' | 'defaults' | 'none'."""
+        defaults = {f.path for f in self.plan.files if f.restore_default}
+        for p, it in self.items.items():
+            on = which == "all" or (which == "defaults" and p in defaults)
+            it.setCheckState(0, Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
+        self._update()
+
+    def _update(self) -> None:
+        blockers = self.blockers()
+        self.blockers_label.setText("\n".join(f"⛔ {b}" for b in blockers))
+        self.blockers_label.setVisible(bool(blockers))
+        self.caution.setVisible(self.backup_box.isEnabled() and not self.backup_box.isChecked())
+        self.restore_button.setEnabled(not blockers and bool(self.selected_files()))

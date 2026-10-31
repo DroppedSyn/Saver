@@ -1603,7 +1603,7 @@ timeout: `timeout 5 ./saver; echo $?` → 124 is acceptable, and no traceback ap
 ---
 
 ### P12: GUI actions (restore, delete, settings, reload) · branch `phase-12-gui-actions` · needs Gate C · ends at 🧑 **Gate D**
-- [ ] **T12.1** `dialogs/restore_dialog.py` (§15.4) incl. the live game-running timer and the checkbox
+- [x] **T12.1** `dialogs/restore_dialog.py` (§15.4) incl. the live game-running timer and the checkbox
   semantics.
 - [ ] **T12.2** `dialogs/delete_dialog.py` (§15.5) incl. starred gating and multi-select.
 - [ ] **T12.3** `dialogs/settings_dialog.py` (§15.6), all 4 tabs, incl. the retention preview and module
@@ -1764,3 +1764,9 @@ checkbox) → pre-restore row appears → delete.
   how many more backups (manual or pre-restore) until each is marked (`keep − position` among the
   location's unstarred backups; newest = keep). Blank for starred/marked. The tooltip uses the current
   keep/grace settings. The "Marked" filter button is renamed "Marked for deletion". C10 passed; C11 added.
+- 2026-11-01 · P12 · GUI actions notes: Settings → Modules → **Reload modules** first applies the dialog
+  (so newly added folders count), then reloads on the UI thread (it's fast; the service refuses while busy)
+  rather than in a worker. A bogus save-dir override shows the game row as "not found" with the bogus path
+  in the header. Double-clicking a not-found game opens Settings → Steam. Double-clicking a backup row opens
+  Restore. "Delete now" on the retention banner asks first, then deletes the marked backups (starred ones are
+  never marked). Marked backups can still be restored. Restore is disabled for backups whose archive is missing.
