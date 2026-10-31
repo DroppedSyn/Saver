@@ -1467,7 +1467,7 @@ warning text is returned.
 - [x] **T04.1** `platform/base.py`, `platform/__init__.py`.
 - [x] **T04.2** `platform/linux.py` (§9.2) with an injectable `proc_root: Path = Path("/proc")` and an
   injectable `home`.
-- [ ] **T04.3** `platform/vdf.py` (§9.3).
+- [x] **T04.3** `platform/vdf.py` (§9.3).
 - [ ] **T04.4** `platform/steam.py` (§9.4).
 - [ ] **T04.5** `tests/builders/fake_steam.py` + tests (§16.4 rows vdf/steam/platform).
 - [ ] **T04.6** Read-only real check (no writes), with output pasted into the commit body:
