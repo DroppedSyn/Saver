@@ -1540,7 +1540,7 @@ exactly 2 purged, and the events are present) passes.
 ---
 
 ### P10: CLI · branch `phase-10-cli` · needs P09 · ends at 🧑 **Gate B**
-- [ ] **T10.1** `cli.py`: every command in §14, the exit-code mapping and `--json`.
+- [x] **T10.1** `cli.py`: every command in §14, the exit-code mapping and `--json`.
 - [ ] **T10.2** Table formatter (pure) + tests.
 - [ ] **T10.3** CLI tests (§16.4).
 - [ ] **T10.4** Agent real-data dry run, **read-only on the save dir and with scratch data**:
@@ -1729,3 +1729,11 @@ checkbox) → pre-restore row appears → delete.
   zsh, so P01–P07 tasks committed in groups weren't ticked. The code for every task was committed and
   merged; this commit only ticks the missed boxes. (The P07 "feat: backups…" commit was empty because of
   this, so its code is in the neighbouring P07 commits.)
+- 2026-10-31 · P10 · Real compression (T10.4, scratch data dir): the 6-file MSC save, 1,789,013 B →
+  708,426 B archive (40%) at zstd level 10. The save dir listing (sizes + mtimes) was identical before and
+  after. The scratch dir was in the agent scratchpad instead of `/tmp/saver-agent-check` (same intent:
+  outside the repo) and was removed afterwards.
+- 2026-10-31 · P10 · Pure text helpers (`human_size`, `local_time`, `relative`, `truncate`,
+  `format_table`) live in `src/saver/fmt.py` so the CLI doesn't import `saver.ui`. `ui/formatting.py`
+  (P11) will reuse them. `check --adopt-orphans` exists but exits 1 ("not available yet") until P13.
+  Restore/delete without `--yes` are refused before the service opens (no lock taken).
