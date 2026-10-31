@@ -1479,7 +1479,7 @@ warning text is returned.
 ---
 
 ### P05: Module API, resolver, loader · branch `phase-05-modules` · needs P01
-- [ ] **T05.1** `src/saver/module_api.py` (§10.1).
+- [x] **T05.1** `src/saver/module_api.py` (§10.1).
 - [ ] **T05.2** `core/resolve.py` (§10.3).
 - [ ] **T05.3** `core/module_loader.py` (§10.4).
 - [ ] **T05.4** `tests/builders/fake_modules/*` + loader and resolve tests (§16.4).
@@ -1703,3 +1703,12 @@ checkbox) → pre-restore row appears → delete.
 - 2026-10-31 · P04 · T04.6 real check listed 2 libraries, not 3: library `"1"`
   (`/run/media/al/5367c199-…/SteamLibrary`) is on a drive that isn't mounted, so it's correctly skipped
   (only existing dirs are kept). The MSC Proton user dir matched §2 exactly.
+- 2026-10-31 · P05 · The loader compiles module source with `compile()` + `exec()` instead of
+  `spec.loader.exec_module()`. Reason: with the bytecode cache, an edit that keeps the file size and lands
+  in the same second as the previous load was ignored on reload (stale `.pyc`). This also keeps
+  `__pycache__/` out of drop-in folders. Module naming, `sys.modules` handling and errors follow §10.4.
+- 2026-10-31 · P05 · `resolve_files` keeps the §10.3 `(files, warnings)` signature. Missing required
+  patterns come from a separate `missing_required(module, files)`. Include patterns are matched with
+  `PurePosixPath.full_match`, so `*` never crosses `/` and `**/` recurses (as §10.1 describes); excludes
+  use `fnmatchcase` as specified. The `syntax_error` fake module is stored as `syntax_error.py.txt` (so ruff
+  doesn't parse it) and copied to `.py` by the tests.
