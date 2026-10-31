@@ -1547,7 +1547,7 @@ exactly 2 purged, and the events are present) passes.
   `export SAVER_DATA_DIR=/tmp/saver-agent-check` → `./saver locations my_summer_car` → `./saver backup
   my_summer_car --label agent-test` → `./saver list` → `./saver show <id> --json` → `./saver check`. Then
   `rm -rf /tmp/saver-agent-check`. **No restore.** Record the archive size and compression ratio in §18.
-- [ ] **T10.5** Bump the version to 0.2.0.
+- [x] **T10.5** Bump the version to 0.2.0.
 **Acceptance:** T10.4 succeeds. `./saver restore <id>` (without `--yes`) exits 1.
 
 **🧑 Gate B: "Does the core really protect my save?"** (`docs/testing/GATE-B.md`. Real data, real `data/`
