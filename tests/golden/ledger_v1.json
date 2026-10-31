@@ -1,0 +1,70 @@
+{
+  "app_version": "0.1.0",
+  "backups": [
+    {
+      "app_version": "0.1.0",
+      "archive": "backups/my_summer_car/default/20261031T193000Z-a1b2c3.tar.zst",
+      "archive_size": 412345,
+      "content_hash": "sha256:2b253637f5e53eaacc3dee9ebddfee3b6115877e053ef31d2f17122e5378bc04",
+      "created_at": "2026-10-31T19:30:00Z",
+      "file_count": 6,
+      "files": [
+        {
+          "mtime": "2026-10-31T19:21:58Z",
+          "path": "defaultES2File.txt",
+          "restore_default": true,
+          "role": "save",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 64194
+        }
+      ],
+      "game_meta": {
+        "days_passed": {
+          "display": "1",
+          "label": "Days passed",
+          "value": 1
+        },
+        "money": {
+          "display": "2,736.99 mk",
+          "label": "Money",
+          "value": 2736.99
+        }
+      },
+      "host": "cachyos",
+      "id": "20261031T193000Z-a1b2c3",
+      "kind": "manual",
+      "label": "Before first drive to Peräjärvi",
+      "location_id": "default",
+      "location_path": "/mnt/peripheralSSD/SteamLibrary/steamapps/compatdata/516750/pfx/drive_c/users/steamuser/AppData/LocalLow/Amistech/My Summer Car",
+      "meta_errors": [],
+      "module_id": "my_summer_car",
+      "module_version": "1.0.0",
+      "notes": "",
+      "pre_restore_for": null,
+      "retention": {
+        "delete_after": null,
+        "marked_at": null,
+        "state": "active"
+      },
+      "source_newest_mtime": "2026-10-31T19:22:04Z",
+      "starred": false,
+      "starred_at": null,
+      "total_size": 1789013
+    }
+  ],
+  "events": [
+    {
+      "backup_id": "20261031T193000Z-a1b2c3",
+      "details": {
+        "archive_size": 412345,
+        "duration_ms": 850,
+        "file_count": 6,
+        "kind": "manual"
+      },
+      "ts": "2026-10-31T19:30:00Z",
+      "type": "backup"
+    }
+  ],
+  "schema_version": 1,
+  "updated_at": "2026-10-31T19:30:00Z"
+}
