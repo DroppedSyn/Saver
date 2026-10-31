@@ -1464,7 +1464,7 @@ warning text is returned.
 ---
 
 ### P04: Platform and Steam discovery · branch `phase-04-platform` · needs P01
-- [ ] **T04.1** `platform/base.py`, `platform/__init__.py`.
+- [x] **T04.1** `platform/base.py`, `platform/__init__.py`.
 - [ ] **T04.2** `platform/linux.py` (§9.2) with an injectable `proc_root: Path = Path("/proc")` and an
   injectable `home`.
 - [ ] **T04.3** `platform/vdf.py` (§9.3).
@@ -1700,3 +1700,6 @@ checkbox) → pre-restore row appears → delete.
 - 2026-10-31 · P01 · `FileEntry`, `Retention` and `Event` also carry an `extra` dict (not only
   `BackupRecord` and the ledger top level), so unknown keys at every level survive a round trip. Additive;
   the serialized shape is unchanged when `extra` is empty.
+- 2026-10-31 · P04 · T04.6 real check listed 2 libraries, not 3: library `"1"`
+  (`/run/media/al/5367c199-…/SteamLibrary`) is on a drive that isn't mounted, so it's correctly skipped
+  (only existing dirs are kept). The MSC Proton user dir matched §2 exactly.
