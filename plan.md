@@ -1389,7 +1389,7 @@ Tasks:
 - [x] **T00.3** `src/saver/__main__.py` per §4.3. Stub `cli.py` with `main(argv)` handling only `--version`
   (prints `saver 0.1.0`) and `--help`. Stub `ui/app.py` `run_gui()` that opens an empty `QMainWindow` titled
   "Saver".
-- [ ] **T00.4** `./saver` per §4.2 (exact). `chmod +x` + `git update-index --chmod=+x`.
+- [x] **T00.4** `./saver` per §4.2 (exact). `chmod +x` + `git update-index --chmod=+x`.
 - [ ] **T00.5** `installer.sh` per §4.1 (all flags). `chmod +x`.
 - [ ] **T00.6** `modules/` dir with `README.md` (a one-paragraph "drop module files here").
 - [ ] **T00.7** `tests/conftest.py` with the §16.2 isolation fixture (env parts; `guard_write` comes in P01),
