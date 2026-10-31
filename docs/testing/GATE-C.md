@@ -19,7 +19,7 @@ and Settings are greyed out on purpose** ("coming in the next phase"); they arri
 | C8 | Start a second `./saver` while the first is open | "Saver is already running" | pass |
 | C9 | General impression: readability, spacing, column widths | Free-form feedback → becomes fix commits | feedback: "re-work the menu a bit to make it more ergonomic" → chose a classic menu bar (fix commit; re-test in C10) |
 | C10 | (re-test after the C9 fix) `./saver`: use the new menu bar: File · Backup · View · Help. Select a row → Backup ▸ Star / Unstar (Ctrl+D); F2 jumps to the label; View ▸ Starred only (Ctrl+2) also flips the filter buttons; Help ▸ About shows 0.3.0 | Menus list every action with its shortcut; toolbar is slimmer (Back up now, Restore…, then icon-only Refresh and Settings); Restore/Delete/Settings still greyed until Gate D |  pass ("love it") |
-| C11 | (re-test after feedback) Look at the table's Retention and new **Backups left** columns; hover a "Backups left" number. The filter button now reads "Marked for deletion" | Unstarred, unmarked backups say **Safe**; Backups left counts down 10, 9, 8… from the newest unstarred backup (blank for starred/marked); the tooltip explains the rule | |
+| C11 | (re-test after feedback) Look at the table's Retention and new **Backups left** columns; hover a "Backups left" number. The filter button now reads "Marked for deletion" | Unstarred, unmarked backups say **Safe**; Backups left counts down 10, 9, 8… from the newest unstarred backup (blank for starred/marked); the tooltip explains the rule |  pass |
 
 - C6: a label saves when you press Enter or click elsewhere; notes save when you click out of the
   notes box.
@@ -27,3 +27,5 @@ and Settings are greyed out on purpose** ("coming in the next phase"); they arri
   box sit above the table.
 - While Saver's window is open, `./saver <command>` on the command line is refused with exit 3 (by
   design: one Saver at a time).
+
+**Gate C passed** (user, 2026-11-01: "gate c passed").
