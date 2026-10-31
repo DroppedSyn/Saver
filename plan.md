@@ -1658,7 +1658,7 @@ checkbox) → pre-restore row appears → delete.
 | Phase | Status | Merged | Gate | Gate passed |
 |---|---|---|---|---|
 | P00 | ☑ | ☑ | A | ☑ 2026-10-31 |
-| P01 | ☐ | ☐ | – | – |
+| P01 | ☑ | ☑ | – | – |
 | P02 | ☐ | ☐ | – | – |
 | P03 | ☐ | ☐ | – | – |
 | P04 | ☐ | ☐ | – | – |
