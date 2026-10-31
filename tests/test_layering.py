@@ -16,8 +16,10 @@ def _imports(path: Path) -> list[str]:
         if isinstance(node, ast.Import):
             names += [a.name for a in node.names]
         elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            names.append(node.module)
-            names += [f"{node.module}.{a.name}" for a in node.names if node.module == "saver"]
+            if node.module == "saver":  # from saver import x  ->  saver.x
+                names += [f"saver.{a.name}" for a in node.names]
+            else:
+                names.append(node.module)
     return names
 
 
@@ -68,4 +70,4 @@ def test_core_does_not_import_ui() -> None:
 def test_checker_catches_violations(tmp_path: Path) -> None:
     p = tmp_path / "x.py"
     p.write_text("import PySide6.QtCore\nfrom saver.core import engine\nfrom saver import es2\n")
-    assert _imports(p) == ["PySide6.QtCore", "saver.core", "saver", "saver.es2"]
+    assert _imports(p) == ["PySide6.QtCore", "saver.core", "saver.es2"]
