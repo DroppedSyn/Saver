@@ -1442,7 +1442,7 @@ write to `REPO/data` in a test.
 ---
 
 ### P02: Ledger · branch `phase-02-ledger` · needs P01
-- [ ] **T02.1** `core/ledger.py`: `Ledger` class, `load` (§6.5 algorithm incl. recovery), `save` (atomic +
+- [x] **T02.1** `core/ledger.py`: `Ledger` class, `load` (§6.5 algorithm incl. recovery), `save` (atomic +
   `.bak`), `validate`, `migrate`, group/get/add/remove/append_event.
 - [ ] **T02.2** Golden test: build a record matching §6.4 → `save` → the file content equals the
   committed `tests/golden/ledger_v1.json` (stable ordering).
