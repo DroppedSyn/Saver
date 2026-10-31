@@ -15,8 +15,8 @@ from PySide6.QtWidgets import QApplication
 from saver.core.models import BackupKind, BackupRecord
 from saver.ui.formatting import human_size, local_time, size_pair
 
-COLS = ["★", "Created", "Label", "Kind", "Size", "Money", "Days", "Retention"]
-C_STAR, C_CREATED, C_LABEL, C_KIND, C_SIZE, C_MONEY, C_DAYS, C_RET = range(len(COLS))
+COLS = ["★", "Created", "Label", "Kind", "Size", "Money", "Days", "Retention", "Backups left"]
+C_STAR, C_CREATED, C_LABEL, C_KIND, C_SIZE, C_MONEY, C_DAYS, C_RET, C_LEFT = range(len(COLS))
 SORT_ROLE = Qt.ItemDataRole.UserRole + 10
 ID_ROLE = Qt.ItemDataRole.UserRole + 11
 FILTER_ALL, FILTER_STARRED, FILTER_MARKED = "all", "starred", "marked"
@@ -30,12 +30,27 @@ def _meta_value(r: BackupRecord, key: str) -> tuple[str, Any]:
 
 
 def retention_text(r: BackupRecord) -> str:
-    """'Kept forever', 'Deletes 30 Dec 2026' or ''."""
+    """'Kept forever', 'Deletes 30 Dec 2026' or 'Safe'."""
     if r.starred:
         return "Kept forever"
     if r.is_marked and r.retention.delete_after:
         return "Deletes " + local_time(r.retention.delete_after)[:11]
-    return ""
+    return "Safe"
+
+
+def backups_left(records: list[BackupRecord], keep: int) -> dict[str, int]:
+    """For each unstarred, unmarked backup: new backups until it is marked (per location)."""
+    groups: dict[tuple[str, str], list[BackupRecord]] = {}
+    for r in records:
+        if not r.starred:
+            groups.setdefault((r.module_id, r.location_id), []).append(r)
+    left: dict[str, int] = {}
+    for pool in groups.values():
+        pool.sort(key=lambda r: (r.created_at, r.id), reverse=True)
+        for idx, r in enumerate(pool):
+            if not r.is_marked and idx < keep:
+                left[r.id] = keep - idx
+    return left
 
 
 class BackupTableModel(QAbstractTableModel):
@@ -43,12 +58,24 @@ class BackupTableModel(QAbstractTableModel):
         super().__init__()
         self.records: list[BackupRecord] = []
         self.missing: set[str] = set()
+        self.keep = 10
+        self.grace_days = 60
+        self.left: dict[str, int] = {}
 
-    def set_records(self, records: list[BackupRecord], missing: set[str] | None = None) -> None:
-        """Replace all rows."""
+    def set_records(
+        self,
+        records: list[BackupRecord],
+        missing: set[str] | None = None,
+        keep: int = 10,
+        grace_days: int = 60,
+    ) -> None:
+        """Replace all rows. keep/grace_days are the retention settings (Backups left column)."""
         self.beginResetModel()
         self.records = list(records)
         self.missing = set(missing or ())
+        self.keep = keep
+        self.grace_days = grace_days
+        self.left = backups_left(self.records, keep)
         self.endResetModel()
 
     def record(self, row: int) -> BackupRecord:
@@ -69,7 +96,14 @@ class BackupTableModel(QAbstractTableModel):
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
             return COLS[section]
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.ToolTipRole:
-            return "Click ☆ to keep a backup forever" if section == C_STAR else None
+            if section == C_STAR:
+                return "Click ☆ to keep a backup forever"
+            if section == C_LEFT:
+                return (
+                    f"How many more backups until this one is marked for deletion "
+                    f"(Saver keeps the newest {self.keep} unstarred backups per game)"
+                )
+            return None
         return None
 
     def data(self, index: QModelIndex | QPersistentModelIndex, role: int = 0) -> Any:
@@ -97,6 +131,8 @@ class BackupTableModel(QAbstractTableModel):
                 return _meta_value(r, "days_passed")[0]
             if c == C_RET:
                 return retention_text(r)
+            if c == C_LEFT:
+                return str(self.left[r.id]) if r.id in self.left else ""
         if role == SORT_ROLE:
             return {
                 C_STAR: int(r.starred),
@@ -107,9 +143,10 @@ class BackupTableModel(QAbstractTableModel):
                 C_MONEY: _meta_value(r, "money")[1] or 0,
                 C_DAYS: _meta_value(r, "days_passed")[1] or 0,
                 C_RET: (r.retention.delete_after or "~") if not r.starred else "~~",
+                C_LEFT: self.left.get(r.id, 10**9 if r.starred else -1),
             }[c]
         if role == Qt.ItemDataRole.TextAlignmentRole:
-            if c in (C_SIZE, C_MONEY, C_DAYS):
+            if c in (C_SIZE, C_MONEY, C_DAYS, C_LEFT):
                 return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             if c == C_STAR:
                 return int(Qt.AlignmentFlag.AlignCenter)
@@ -132,6 +169,14 @@ class BackupTableModel(QAbstractTableModel):
             if c == C_RET and r.is_marked:
                 when = local_time(r.retention.delete_after)
                 return f"Beyond the newest backups; deleted automatically on {when}"
+            if c in (C_RET, C_LEFT) and r.id in self.left:
+                n = self.left[r.id]
+                return (
+                    f"Becomes marked for deletion after {n} more backup(s) of this game "
+                    f"(manual or automatic pre-restore), then is deleted {self.grace_days} days "
+                    "later. "
+                    "Star it to keep it forever."
+                )
             if c == C_LABEL and r.notes:
                 return r.notes[:500]
         return None

@@ -1759,3 +1759,8 @@ checkbox) → pre-restore row appears → delete.
   toolbar (Back up now, Restore…, icon-only Refresh/Settings). Star/Unstar (Ctrl+D, acts on the
   selection) and Edit label (F2) are wired now. Restore/Delete/Settings stay disabled until P12. View
   filters use Ctrl+1/2/3 and stay in sync with the filter buttons. Re-test step C10 added to GATE-C.md.
+- 2026-11-01 · Gate C · Feedback: the Retention column was blank for unstarred backups. Their lifetime is
+  count-based, not dated, so Retention now shows **Safe** for them and a new **Backups left** column shows
+  how many more backups (manual or pre-restore) until each is marked (`keep − position` among the
+  location's unstarred backups; newest = keep). Blank for starred/marked. The tooltip uses the current
+  keep/grace settings. The "Marked" filter button is renamed "Marked for deletion". C10 passed; C11 added.

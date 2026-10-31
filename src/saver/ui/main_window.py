@@ -291,7 +291,7 @@ class MainWindow(QMainWindow):
         for mode, caption in (
             (FILTER_ALL, "All"),
             (FILTER_STARRED, "★ Starred"),
-            (FILTER_MARKED, "Marked"),
+            (FILTER_MARKED, "Marked for deletion"),
         ):
             b = QPushButton(caption)
             b.setCheckable(True)
@@ -540,7 +540,8 @@ class MainWindow(QMainWindow):
         else:
             recs = self.service.backups(row.module_id, row.location_id)
         missing = {r.id for r in recs if not self.service.archive_exists(r)}
-        self.model.set_records(recs, missing)
+        rs = self.service.settings.retention
+        self.model.set_records(recs, missing, rs.keep, rs.grace_days)
         if recs and not self._columns_sized:
             self._columns_sized = True
             for col in range(self.model.columnCount()):

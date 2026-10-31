@@ -2,7 +2,14 @@ import pytest
 
 from saver.core.engine import Notice
 from saver.core.models import Retention, RetentionState
-from saver.ui.backup_table import C_LABEL, C_RET, C_STAR, FILTER_MARKED, FILTER_STARRED
+from saver.ui.backup_table import (
+    C_LABEL,
+    C_RET,
+    C_STAR,
+    FILTER_MARKED,
+    FILTER_STARRED,
+    ID_ROLE,
+)
 from saver.ui.dialogs.backup_dialog import BackupDialog
 from tests.builders.es2_builder import make_msc_save
 from tests.gui.conftest import wait_idle
@@ -47,7 +54,7 @@ def test_star_click_toggles(qtbot, make_window, svc) -> None:
     w.table.clicked.emit(w.proxy.index(0, C_STAR))
     qtbot.waitUntil(lambda: not svc.get(r.id).starred, timeout=5000)
     wait_idle(qtbot, w)
-    assert _cell(w, 0, C_RET) == ""
+    assert _cell(w, 0, C_RET) == "Safe"
     w.table.clicked.emit(w.proxy.index(0, C_LABEL))  # other columns don't toggle
     assert not w.busy and not svc.get(r.id).starred
 
@@ -301,3 +308,38 @@ def test_about(make_window) -> None:
     w = make_window()
     w.act_about.trigger()
     assert w.messages[-1][1] == "About Saver" and "0.3.0" in w.messages[-1][2]
+
+
+def test_backups_left_column(make_window, svc, env) -> None:
+    from saver.ui.backup_table import C_LEFT
+
+    ids = []
+    for i in range(4):
+        ids.append(
+            svc.create_backup("my_summer_car", allow_duplicate=True, star=(i == 1)).record.id
+        )
+        env.clock.advance(minutes=1)
+    w = make_window()
+    by_id = {w.proxy.index(r, 0).data(ID_ROLE): r for r in range(w.proxy.rowCount())}
+    left = {bid: _cell(w, by_id[bid], C_LEFT) for bid in ids}
+    ret = {bid: _cell(w, by_id[bid], C_RET) for bid in ids}
+    # newest unstarred needs 10 more backups; the starred one is excluded from the count
+    assert left == {ids[3]: "10", ids[2]: "9", ids[1]: "", ids[0]: "8"}
+    assert ret == {ids[3]: "Safe", ids[2]: "Safe", ids[1]: "Kept forever", ids[0]: "Safe"}
+    from PySide6.QtCore import Qt
+
+    tip = w.proxy.index(by_id[ids[0]], C_LEFT).data(Qt.ItemDataRole.ToolTipRole)
+    assert "after 8 more backup(s)" in tip and "60 days" in tip
+    s2 = svc.settings.clone()
+    s2.retention.keep = 2
+    svc.update_settings(s2)
+    w._refresh_table()
+    by_id = {w.proxy.index(r, 0).data(ID_ROLE): r for r in range(w.proxy.rowCount())}
+    assert _cell(w, by_id[ids[0]], C_LEFT) == ""  # now marked
+    assert _cell(w, by_id[ids[0]], C_RET).startswith("Deletes ")
+    assert _cell(w, by_id[ids[3]], C_LEFT) == "2"
+
+
+def test_marked_filter_button_label(make_window) -> None:
+    w = make_window()
+    assert w.filter_buttons[FILTER_MARKED].text() == "Marked for deletion"
