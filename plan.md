@@ -1383,7 +1383,7 @@ P02, P04 and P05 may run in parallel after P01 (separate branches, no shared fil
 ### P00: Scaffold, installer, launcher  · branch `phase-00-scaffold` · ends at 🧑 **Gate A**
 **Goal:** a fresh clone installs with one command and runs via `./saver` without activation.
 Tasks:
-- [ ] **T00.1** `git init` has been done by the user. Verify `.gitignore` exists and covers §0.1.3. Add
+- [x] **T00.1** `git init` has been done by the user. Verify `.gitignore` exists and covers §0.1.3. Add
   `docs/testing/.gitkeep`.
 - [ ] **T00.2** `pyproject.toml` exactly per §3. `src/saver/__init__.py` (`__version__ = "0.1.0"`).
 - [ ] **T00.3** `src/saver/__main__.py` per §4.3. Stub `cli.py` with `main(argv)` handling only `--version`
@@ -1691,3 +1691,9 @@ checkbox) → pre-restore row appears → delete.
   package.
 - 2026-10-31 · plan · The host system Python has no pip module. This is fine because the venv bootstraps pip
   via ensurepip.
+- 2026-10-31 · P00 · The repo was on an unborn `master` branch. Since nothing was committed yet, HEAD was
+  pointed at `main` (matching §0.1.2) and a baseline commit of plan/prototype/.gitignore was made there. A
+  repo-local git identity (`user.name al`) was set because none was configured.
+- 2026-10-31 · P00 · `pyproject.toml` deviation: added `[tool.ruff.format] exclude = ["*.md"]`. ruff 0.17
+  formats Python code blocks inside Markdown, so `ruff format .` (run after every task, §0.2) rewrote the
+  code samples in `plan.md`. Lint rules are unchanged.
