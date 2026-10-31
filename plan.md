@@ -1395,7 +1395,7 @@ Tasks:
 - [x] **T00.7** `tests/conftest.py` with the §16.2 isolation fixture (env parts; `guard_write` comes in P01),
   `tests/test_smoke.py` (imports `saver`, checks the version format), `tests/test_venv_guard.py`,
   `tests/test_installer.py` (`slow`).
-- [ ] **T00.8** `README.md` stub: Install (`./installer.sh`), Run (`./saver`), the "venv only" note, and the
+- [x] **T00.8** `README.md` stub: Install (`./installer.sh`), Run (`./saver`), the "venv only" note, and the
   "never `git clean -x`" warning.
 
 **Verify (agent):**
