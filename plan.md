@@ -1425,13 +1425,13 @@ untracked junk).
 **Goal:** errors, clock, fsutil, paths, logging, settings, models, and the instance lock. No business logic yet.
 - [ ] **T01.1** `core/errors.py` (§5.6, full hierarchy).
 - [ ] **T01.2** `core/clock.py`: `Clock`, `SystemClock`, `FrozenClock`, `iso()`, `parse_iso()`.
-- [ ] **T01.3** `core/fsutil.py`: `guard_write`, `atomic_write_bytes(path, data, *, backup_suffix=None)`,
+- [x] **T01.3** `core/fsutil.py`: `guard_write`, `atomic_write_bytes(path, data, *, backup_suffix=None)`,
   `atomic_write_json`, `fsync_dir`, `sha256_file(path) -> (hex, size)`, `copy_with_hash(src, dst) -> (hex, size)`,
   `rmtree_quiet`.
 - [ ] **T01.4** `core/paths.py` (§5.3).
 - [ ] **T01.5** `core/logging_setup.py` (§5.5).
-- [ ] **T01.6** `core/settings.py` (§7).
-- [ ] **T01.7** `core/models.py` (§6.1–6.3), including `content_hash()` and `new_backup_id(clock, existing)`.
+- [x] **T01.6** `core/settings.py` (§7).
+- [x] **T01.7** `core/models.py` (§6.1–6.3), including `content_hash()` and `new_backup_id(clock, existing)`.
 - [ ] **T01.8** `core/lock.py` (§5.4).
 - [ ] **T01.9** Tests: fsutil, paths, settings, models (serialization only), lock (a second `InstanceLock` in
   the same process on a different fd → `LockHeldError`), and the `guard_write` hook in conftest.
@@ -1658,7 +1658,7 @@ checkbox) → pre-restore row appears → delete.
 | Phase | Status | Merged | Gate | Gate passed |
 |---|---|---|---|---|
 | P00 | ☑ | ☑ | A | ☑ 2026-10-31 |
-| P01 | ☐ | ☐ | – | – |
+| P01 | ☑ | ☑ | – | – |
 | P02 | ☐ | ☐ | – | – |
 | P03 | ☐ | ☐ | – | – |
 | P04 | ☐ | ☐ | – | – |
@@ -1697,3 +1697,6 @@ checkbox) → pre-restore row appears → delete.
 - 2026-10-31 · P00 · `pyproject.toml` deviation: added `[tool.ruff.format] exclude = ["*.md"]`. ruff 0.17
   formats Python code blocks inside Markdown, so `ruff format .` (run after every task, §0.2) rewrote the
   code samples in `plan.md`. Lint rules are unchanged.
+- 2026-10-31 · P01 · `FileEntry`, `Retention` and `Event` also carry an `extra` dict (not only
+  `BackupRecord` and the ledger top level), so unknown keys at every level survive a round trip. Additive;
+  the serialized shape is unchanged when `extra` is empty.
