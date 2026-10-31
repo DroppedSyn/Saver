@@ -174,7 +174,7 @@ class BackupTableModel(QAbstractTableModel):
             if c in (C_KIND, C_SIZE, C_DAYS, C_LEFT):
                 return theme.muted()
         if role == Qt.ItemDataRole.BackgroundRole and r.id == self.current_id:
-            return theme.tint(theme.accent(), 48)
+            return theme.tint(theme.accent(), 26)
         if role == Qt.ItemDataRole.FontRole and r.id == self.current_id:
             font = QFont()
             font.setBold(True)

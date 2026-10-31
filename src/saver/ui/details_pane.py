@@ -91,6 +91,7 @@ class DetailsPane(QWidget):
         self.files.setRootIsDecorated(False)
         self.files.setUniformRowHeights(True)
         self.files.setAlternatingRowColors(True)
+        theme.apply_soft_selection(self.files)
         row.addWidget(_column("Files", self.files), 3)
 
         edit = QWidget()

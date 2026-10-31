@@ -1793,3 +1793,7 @@ checkbox) → pre-restore row appears → delete.
   on the way: a long location label forced the window wider (now wraps); closing the window while an
   operation runs now waits for it to finish; GUI tests drain background workers before teardown (a
   segfault was seen once when a failing test left a worker running).
+- 2026-11-01 · P12 · Feedback "tone down the blue, it's large and harsh": selections in the games list, table
+  and file lists now use `soft_accent()` (30% accent blended into the background) with normal text instead of
+  the saturated highlight. Primary buttons are a light accent tint with an accent outline (no solid fill).
+  Pills and the Current-row tint are lighter. The restore dialog's file column stretches (no clipping).

@@ -58,6 +58,7 @@ class BackupDialog(QDialog):
         self.files.setHeaderLabels(["Path", "Size", "Role"])
         self.files.setRootIsDecorated(False)
         self.files.setAlternatingRowColors(True)
+        theme.apply_soft_selection(self.files)
         for f in loc.files:
             try:
                 size = human_size(f.abs.stat().st_size)

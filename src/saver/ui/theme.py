@@ -145,19 +145,30 @@ def section_title(caption: str) -> QLabel:
 # ---- widget styles ---------------------------------------------------------------------------
 
 
+def soft_accent() -> QColor:
+    """A calm selection colour: the accent blended mostly into the background."""
+    return mix(base(), accent(), 0.30)
+
+
+def apply_soft_selection(view: QWidget) -> None:
+    """Replace the saturated highlight with soft_accent() + normal text in a view's palette."""
+    pal = view.palette()
+    for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):
+        pal.setColor(group, QPalette.ColorRole.Highlight, soft_accent())
+        pal.setColor(group, QPalette.ColorRole.HighlightedText, text())
+    view.setPalette(pal)
+
+
 def primary_button_css(selector: str = "QToolButton") -> str:
-    """Filled accent button (the one main call to action)."""
+    """The main call to action: a light accent tint with an accent outline (no solid fill)."""
     a = accent()
-    hover = a.lighter(112)
-    pressed = a.darker(115)
-    fg = QColor("#ffffff")
     return (
-        f"{selector} {{ background: {css(a)}; color: {css(fg)};"
-        f" border: 1px solid {css(a.darker(110))};"
-        " border-radius: 5px; padding: 4px 12px; font-weight: 600; }"
-        f"{selector}:hover {{ background: {css(hover)}; }}"
-        f"{selector}:pressed {{ background: {css(pressed)}; }}"
-        f"{selector}:disabled {{ background: {css(tint(muted(), 60))}; color: {css(faint())};"
+        f"{selector} {{ background: {css(tint(a, 46))}; color: {css(text())};"
+        f" border: 1px solid {css(tint(a, 150))}; border-radius: 5px; padding: 4px 12px;"
+        " font-weight: 600; }"
+        f"{selector}:hover {{ background: {css(tint(a, 72))}; border-color: {css(a)}; }}"
+        f"{selector}:pressed {{ background: {css(tint(a, 100))}; }}"
+        f"{selector}:disabled {{ background: transparent; color: {css(faint())};"
         f" border-color: {css(tint(muted(), 80))}; }}"
     )
 
@@ -170,7 +181,7 @@ def pill_css() -> str:
         "QPushButton { border-radius: 11px; padding: 3px 12px;"
         f" border: 1px solid {css(border)}; background: transparent; color: {css(muted())}; }}"
         f"QPushButton:hover {{ border-color: {css(a)}; color: {css(text())}; }}"
-        f"QPushButton:checked {{ background: {css(tint(a, 70))}; border-color: {css(a)};"
+        f"QPushButton:checked {{ background: {css(tint(a, 42))}; border-color: {css(tint(a, 150))};"
         f" color: {css(text())}; font-weight: 600; }}"
     )
 

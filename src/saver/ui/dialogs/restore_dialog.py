@@ -86,6 +86,7 @@ class RestoreDialog(QDialog):
         lay.addWidget(theme.section_title("Files to restore"))
         self.files = QTreeWidget()
         self.files.setAlternatingRowColors(True)
+        theme.apply_soft_selection(self.files)
         self.files.setHeaderLabels(["File", "Size", "Role", "vs. current save"])
         self.files.setRootIsDecorated(False)
         self.items: dict[str, QTreeWidgetItem] = {}
@@ -112,7 +113,9 @@ class RestoreDialog(QDialog):
             self.files.addTopLevelItem(item)
             self.items[f.path] = item
         hdr = self.files.header()
-        for c in range(4):
+        hdr.setStretchLastSection(False)
+        hdr.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for c in range(1, 4):
             hdr.setSectionResizeMode(c, QHeaderView.ResizeMode.ResizeToContents)
         self.files.itemChanged.connect(lambda *_: self._update())
         lay.addWidget(self.files)
