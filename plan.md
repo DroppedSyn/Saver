@@ -1580,7 +1580,7 @@ folder. This is the first time Saver writes to the user's data.)
 - [x] **T11.5** `game_list.py`, `backup_table.py` (incl. the filter proxy and the star column display;
   clicking the star toggles via the service), `details_pane.py` (label/notes editing).
 - [x] **T11.6** `banner.py` + the startup notices / retention / module-error banners.
-- [ ] **T11.7** `dialogs/backup_dialog.py` (§15.3) incl. the duplicate prompt and the "Keep forever" box.
+- [x] **T11.7** `dialogs/backup_dialog.py` (§15.3) incl. the duplicate prompt and the "Keep forever" box.
 - [ ] **T11.8** GUI tests (MainWindow, table, star toggle, BackupDialog) with pytest-qt offscreen.
 - [ ] **T11.9** Version 0.3.0.
 **Acceptance:** GUI tests are green. A manual offscreen screenshot isn't required. The agent launches
