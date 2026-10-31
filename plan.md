@@ -1710,7 +1710,7 @@ the pre-refactor look; `MainWindow` is a thin composition.
 | P09 | ☑ | ☑ | – | – |
 | P10 | ☑ | ☑ | B | ☑ 2026-10-31 |
 | P11 | ☑ | ☑ | C | ☑ 2026-11-01 |
-| P12 | ☐ | ☐ | D | ☐ ____ |
+| P12 | ☑ | ☑ | D | ☑ 2026-11-01 |
 | P12b | ☐ | ☐ | D2 | ☐ ____ |
 | P13 | ☐ | ☐ | E | ☐ ____ |
 
@@ -1841,3 +1841,4 @@ the pre-refactor look; `MainWindow` is a thin composition.
 - 2026-11-01 · plan · **Phase P12b (UI kit refactor) added** at the user's request, scheduled after Gate D and
   before P13. The aim is a reusable, Saver-free `uikit` package (kept in-repo until a second project needs it)
   and a decomposed `MainWindow`, with no visible change, verified by Gate D2. P13 now depends on Gate D2.
+- 2026-11-01 · Gate D · Passed (all steps incl. D11 current marker and D12 look). The user discovered the right-click menu and liked it; Delete stays off the toolbar.
