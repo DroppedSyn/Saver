@@ -1572,17 +1572,17 @@ folder. This is the first time Saver writes to the user's data.)
 ---
 
 ### P11: GUI shell (read + back up) · branch `phase-11-gui-shell` · needs Gate B · ends at 🧑 **Gate C**
-- [ ] **T11.1** `ui/app.py` real bootstrap (§15.1), incl. the lock-held and ledger-error dialogs.
-- [ ] **T11.2** `workers.py` (§15.8).
-- [ ] **T11.3** `formatting.py` + tests.
-- [ ] **T11.4** `main_window.py` layout (§15.2): toolbar (Restore/Delete/Star present but wired in P12,
+- [x] **T11.1** `ui/app.py` real bootstrap (§15.1), incl. the lock-held and ledger-error dialogs.
+- [x] **T11.2** `workers.py` (§15.8).
+- [x] **T11.3** `formatting.py` + tests.
+- [x] **T11.4** `main_window.py` layout (§15.2): toolbar (Restore/Delete/Star present but wired in P12,
   disabled with the tooltip "coming in next phase"), splitters, status bar, `QSettings` persistence.
-- [ ] **T11.5** `game_list.py`, `backup_table.py` (incl. the filter proxy and the star column display;
+- [x] **T11.5** `game_list.py`, `backup_table.py` (incl. the filter proxy and the star column display;
   clicking the star toggles via the service), `details_pane.py` (label/notes editing).
-- [ ] **T11.6** `banner.py` + the startup notices / retention / module-error banners.
-- [ ] **T11.7** `dialogs/backup_dialog.py` (§15.3) incl. the duplicate prompt and the "Keep forever" box.
-- [ ] **T11.8** GUI tests (MainWindow, table, star toggle, BackupDialog) with pytest-qt offscreen.
-- [ ] **T11.9** Version 0.3.0.
+- [x] **T11.6** `banner.py` + the startup notices / retention / module-error banners.
+- [x] **T11.7** `dialogs/backup_dialog.py` (§15.3) incl. the duplicate prompt and the "Keep forever" box.
+- [x] **T11.8** GUI tests (MainWindow, table, star toggle, BackupDialog) with pytest-qt offscreen.
+- [x] **T11.9** Version 0.3.0.
 **Acceptance:** GUI tests are green. A manual offscreen screenshot isn't required. The agent launches
 `./saver` against `SAVER_DATA_DIR=/tmp/saver-agent-check` and confirms it starts and exits cleanly (close via
 timeout: `timeout 5 ./saver; echo $?` → 124 is acceptable, and no traceback appears in the log).
@@ -1669,7 +1669,7 @@ checkbox) → pre-restore row appears → delete.
 | P08 | ☑ | ☑ | – | – |
 | P09 | ☑ | ☑ | – | – |
 | P10 | ☑ | ☑ | B | ☑ 2026-10-31 |
-| P11 | ☐ | ☐ | C | ☐ ____ |
+| P11 | ☑ | ☑ | C | ☑ 2026-11-01 |
 | P12 | ☐ | ☐ | D | ☐ ____ |
 | P13 | ☐ | ☐ | E | ☐ ____ |
 
@@ -1746,3 +1746,21 @@ checkbox) → pre-restore row appears → delete.
   accordingly.
 - 2026-10-31 · Gate B · Passed. B13: no Steam Cloud prompt appeared when launching after a restore
   (Steam Cloud is enabled for MSC on this machine). The v1 warning-only approach stands.
+- 2026-10-31 · P11 · GUI notes: `ui/formatting.py` reuses `saver.fmt` (adds the "31 Oct 2026 19:30" display
+  format). Worker callbacks are delivered through a UI-thread `QObject` relay, so they always run on the
+  UI thread. `QSortFilterProxyModel.invalidateFilter()` is deprecated in Qt 6.10+, so the filter proxy
+  uses `beginFilterChange()`/`endFilterChange()`. Per T11.4 the toolbar's Restore/Star/Delete/Settings
+  are disabled with "coming in the next phase"; starring works via the table's ★ column. Label/notes
+  edits save on the UI thread (a short ledger write). Columns are sized to their contents on first launch;
+  after that the saved header state wins. The launch check ran with `QT_QPA_PLATFORM=offscreen` so no
+  window appeared on the user's desktop.
+- 2026-11-01 · Gate C · C1–C8 passed. C9 feedback: make the menu more ergonomic → the user chose a
+  classic menu bar (File · Backup · View · Help) listing every action with its shortcut, plus a slimmer
+  toolbar (Back up now, Restore…, icon-only Refresh/Settings). Star/Unstar (Ctrl+D, acts on the
+  selection) and Edit label (F2) are wired now. Restore/Delete/Settings stay disabled until P12. View
+  filters use Ctrl+1/2/3 and stay in sync with the filter buttons. Re-test step C10 added to GATE-C.md.
+- 2026-11-01 · Gate C · Feedback: the Retention column was blank for unstarred backups. Their lifetime is
+  count-based, not dated, so Retention now shows **Safe** for them and a new **Backups left** column shows
+  how many more backups (manual or pre-restore) until each is marked (`keep − position` among the
+  location's unstarred backups; newest = keep). Blank for starred/marked. The tooltip uses the current
+  keep/grace settings. The "Marked" filter button is renamed "Marked for deletion". C10 passed; C11 added.
