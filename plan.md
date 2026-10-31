@@ -1391,7 +1391,7 @@ Tasks:
   "Saver".
 - [x] **T00.4** `./saver` per §4.2 (exact). `chmod +x` + `git update-index --chmod=+x`.
 - [x] **T00.5** `installer.sh` per §4.1 (all flags). `chmod +x`.
-- [ ] **T00.6** `modules/` dir with `README.md` (a one-paragraph "drop module files here").
+- [x] **T00.6** `modules/` dir with `README.md` (a one-paragraph "drop module files here").
 - [ ] **T00.7** `tests/conftest.py` with the §16.2 isolation fixture (env parts; `guard_write` comes in P01),
   `tests/test_smoke.py` (imports `saver`, checks the version format), `tests/test_venv_guard.py`,
   `tests/test_installer.py` (`slow`).
