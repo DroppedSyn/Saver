@@ -1520,7 +1520,7 @@ and the ledger state is exact.
 ### P08: Engine: restore · branch `phase-08-restore` · needs P07
 - [x] **T08.1** `restore_plan` (§11.4).
 - [x] **T08.2** `restore` (§11.5), incl. pre-restore, staging, mtime and partial-failure handling.
-- [ ] **T08.3** Tests: every engine-restore row of §16.4. Fault injection via monkeypatching `os.replace`
+- [x] **T08.3** Tests: every engine-restore row of §16.4. Fault injection via monkeypatching `os.replace`
   (fail on the 2nd call) and `create_backup` (raise).
 **Acceptance:** in the "pre-restore fails" test, the target dir's bytes and mtimes are identical before and
 after (assert with a hash snapshot).
