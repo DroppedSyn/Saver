@@ -1481,7 +1481,7 @@ warning text is returned.
 ### P05: Module API, resolver, loader · branch `phase-05-modules` · needs P01
 - [x] **T05.1** `src/saver/module_api.py` (§10.1).
 - [x] **T05.2** `core/resolve.py` (§10.3).
-- [ ] **T05.3** `core/module_loader.py` (§10.4).
+- [x] **T05.3** `core/module_loader.py` (§10.4).
 - [ ] **T05.4** `tests/builders/fake_modules/*` + loader and resolve tests (§16.4).
 - [ ] **T05.5** `tests/test_layering.py` (§5.2).
 **Acceptance:** a module with a syntax error, a wrong API or a duplicate id never raises from
