@@ -1464,11 +1464,11 @@ warning text is returned.
 ---
 
 ### P04: Platform and Steam discovery · branch `phase-04-platform` · needs P01
-- [ ] **T04.1** `platform/base.py`, `platform/__init__.py`.
-- [ ] **T04.2** `platform/linux.py` (§9.2) with an injectable `proc_root: Path = Path("/proc")` and an
+- [x] **T04.1** `platform/base.py`, `platform/__init__.py`.
+- [x] **T04.2** `platform/linux.py` (§9.2) with an injectable `proc_root: Path = Path("/proc")` and an
   injectable `home`.
-- [ ] **T04.3** `platform/vdf.py` (§9.3).
-- [ ] **T04.4** `platform/steam.py` (§9.4).
+- [x] **T04.3** `platform/vdf.py` (§9.3).
+- [x] **T04.4** `platform/steam.py` (§9.4).
 - [ ] **T04.5** `tests/builders/fake_steam.py` + tests (§16.4 rows vdf/steam/platform).
 - [ ] **T04.6** Read-only real check (no writes), with output pasted into the commit body:
   `.venv/bin/python -c "from saver.platform import get_platform; from saver.platform.steam import *; p=get_platform(); libs=library_paths(p.default_steam_roots()); print(libs); print(proton_user_dir(516750, libs))"`
@@ -1661,7 +1661,7 @@ checkbox) → pre-restore row appears → delete.
 | P01 | ☑ | ☑ | – | – |
 | P02 | ☑ | ☑ | – | – |
 | P03 | ☑ | ☑ | – | – |
-| P04 | ☐ | ☐ | – | – |
+| P04 | ☑ | ☑ | – | – |
 | P05 | ☐ | ☐ | – | – |
 | P06 | ☐ | ☐ | – | – |
 | P07 | ☐ | ☐ | – | – |
@@ -1700,3 +1700,6 @@ checkbox) → pre-restore row appears → delete.
 - 2026-10-31 · P01 · `FileEntry`, `Retention` and `Event` also carry an `extra` dict (not only
   `BackupRecord` and the ledger top level), so unknown keys at every level survive a round trip. Additive;
   the serialized shape is unchanged when `extra` is empty.
+- 2026-10-31 · P04 · T04.6 real check listed 2 libraries, not 3: library `"1"`
+  (`/run/media/al/5367c199-…/SteamLibrary`) is on a drive that isn't mounted, so it's correctly skipped
+  (only existing dirs are kept). The MSC Proton user dir matched §2 exactly.
