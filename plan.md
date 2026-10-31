@@ -1374,7 +1374,7 @@ P00 ─► 🧑A ─► P01 ─┬─► P02 ─► P03 ────────
                    ├─► P04 ─┐                  │
                    └─► P05 ─┴─► P06 ───────────┼─► P07 ─► P08 ─► P09 ─► P10 ─► 🧑B
                                                │
-P10 ─► 🧑B ─► P11 ─► 🧑C ─► P12 ─► 🧑D ─► P13 ─► 🧑E (release)
+P10 ─► 🧑B ─► P11 ─► 🧑C ─► P12 ─► 🧑D ─► P12b ─► 🧑D2 ─► P13 ─► 🧑E (release)
 ```
 P02, P04 and P05 may run in parallel after P01 (separate branches, no shared files except
 `models.py`/`errors.py`, which P01 owns). Everything else is sequential.
@@ -1631,7 +1631,47 @@ checkbox) → pre-restore row appears → delete.
 
 ---
 
-### P13: Polish and release · branch `phase-13-polish` · needs Gate D · ends at 🧑 **Gate E**
+### P12b: UI kit refactor · branch `phase-12b-uikit` · needs Gate D · ends at 🧑 **Gate D2**
+*(Added 2026-11-01 at the user's request; see §18.)*
+**Goal:** split the GUI into a reusable, app-independent `uikit` package plus thin Saver-specific components,
+with **no visible or behavioral change**. The kit stays in this repo for now (extract to its own repo/package
+when a second project uses it).
+- [ ] **T12b.1** Create `src/uikit/` (same distribution; add it to `[tool.hatch.build.targets.wheel] packages`
+  with a §18 note). Rule: `uikit` imports only PySide6 + stdlib, **never `saver`**. Extend
+  `tests/test_layering.py` to enforce it (and that `saver.core`/`saver.cli` never import `uikit`).
+- [ ] **T12b.2** Move the generic pieces into `uikit` with clean, documented APIs: `uikit.theme` (palette-derived
+  tokens, font setup, button/pill/indicator/banner styles, soft selection), `uikit.workers`
+  (`run_in_background`, UI-thread relay), `uikit.widgets` (`BannerArea`/`Banner`, `SectionTitle`, `PillGroup`,
+  `EmptyState` overlay, `TwoLineDelegate`), `uikit.state` (`WindowState`: geometry/splitters/header persistence
+  via `QSettings`), `uikit.busy` (status-bar busy/progress controller), `uikit.formatting` (sizes, dates).
+- [ ] **T12b.3** `uikit.actions`: an action registry. Each action is declared once (id, text, icon, shortcut,
+  tooltip, `enabled_when` predicate) and placed into menu bar, toolbar and context menus from that declaration;
+  one `update()` re-evaluates enabled states.
+- [ ] **T12b.4** Decompose `MainWindow` into Saver components: `HeaderPanel`, `FilterBar`, `BackupsView`
+  (table + proxy + empty state), `ActionsController`, and one controller per flow (`BackupFlow`,
+  `RestoreFlow`, `DeleteFlow`, `SettingsFlow`). `MainWindow` becomes composition and wiring (target ≤ ~200
+  lines).
+- [ ] **T12b.5** Dialogs take plain data plus callables instead of `SaverService` where practical (e.g.
+  `RestoreDialog(plan, is_running=…)`). Message/ask hooks go through one injectable `Prompter` (tests use a
+  fake).
+- [ ] **T12b.6** Tests: unit tests for every `uikit` component (no Saver imports in those tests); all existing
+  GUI tests still pass, adapted only where internals moved. Re-render the offscreen screenshots (Breeze Dark
+  palette + light) and compare them with the pre-refactor ones; differences must be explained.
+- [ ] **T12b.7** `src/uikit/README.md`: what's in the kit, a minimal example app, theming rules. Version 0.5.0.
+**Acceptance:** layering test proves `uikit` is Saver-free; full suite green (incl. `slow`); screenshots match
+the pre-refactor look; `MainWindow` is a thin composition.
+
+**🧑 Gate D2: "Nothing changed (visibly)"** (`docs/testing/GATE-D2.md`)
+| # | Action | Expected |
+|---|---|---|
+| D2-1 | `./saver`, look around the main window and every dialog | Looks and behaves exactly as at the end of Gate D |
+| D2-2 | Back up, star/unstar, edit a label, restore (with the checkbox), delete | All work as before |
+| D2-3 | Menus, toolbar, context menu, shortcuts (Ctrl+B/R/D, F2, Del, F5, Ctrl+1/2/3, Ctrl+,) | All present and working |
+| D2-4 | Skim `src/uikit/README.md` | Clear enough to reuse the kit in another project |
+
+---
+
+### P13: Polish and release · branch `phase-13-polish` · needs Gate D2 · ends at 🧑 **Gate E**
 - [ ] **T13.1** `adopt_orphans` (§11.10) + `./saver check --adopt-orphans` + a GUI integrity banner
   ("N untracked archives found · Import").
 - [ ] **T13.2** README: install, run, CLI reference, writing a module (a complete minimal example module),
@@ -1671,6 +1711,7 @@ checkbox) → pre-restore row appears → delete.
 | P10 | ☑ | ☑ | B | ☑ 2026-10-31 |
 | P11 | ☑ | ☑ | C | ☑ 2026-11-01 |
 | P12 | ☐ | ☐ | D | ☐ ____ |
+| P12b | ☐ | ☐ | D2 | ☐ ____ |
 | P13 | ☐ | ☐ | E | ☐ ____ |
 
 ---
@@ -1797,3 +1838,6 @@ checkbox) → pre-restore row appears → delete.
   and file lists now use `soft_accent()` (30% accent blended into the background) with normal text instead of
   the saturated highlight. Primary buttons are a light accent tint with an accent outline (no solid fill).
   Pills and the Current-row tint are lighter. The restore dialog's file column stretches (no clipping).
+- 2026-11-01 · plan · **Phase P12b (UI kit refactor) added** at the user's request, scheduled after Gate D and
+  before P13. The aim is a reusable, Saver-free `uikit` package (kept in-repo until a second project needs it)
+  and a decomposed `MainWindow`, with no visible change, verified by Gate D2. P13 now depends on Gate D2.
