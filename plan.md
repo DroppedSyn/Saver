@@ -1572,7 +1572,7 @@ folder. This is the first time Saver writes to the user's data.)
 ---
 
 ### P11: GUI shell (read + back up) · branch `phase-11-gui-shell` · needs Gate B · ends at 🧑 **Gate C**
-- [ ] **T11.1** `ui/app.py` real bootstrap (§15.1), incl. the lock-held and ledger-error dialogs.
+- [x] **T11.1** `ui/app.py` real bootstrap (§15.1), incl. the lock-held and ledger-error dialogs.
 - [ ] **T11.2** `workers.py` (§15.8).
 - [ ] **T11.3** `formatting.py` + tests.
 - [ ] **T11.4** `main_window.py` layout (§15.2): toolbar (Restore/Delete/Star present but wired in P12,
@@ -1746,3 +1746,11 @@ checkbox) → pre-restore row appears → delete.
   accordingly.
 - 2026-10-31 · Gate B · Passed. B13: no Steam Cloud prompt appeared when launching after a restore
   (Steam Cloud is enabled for MSC on this machine). The v1 warning-only approach stands.
+- 2026-10-31 · P11 · GUI notes: `ui/formatting.py` reuses `saver.fmt` (adds the "31 Oct 2026 19:30" display
+  format). Worker callbacks are delivered through a UI-thread `QObject` relay, so they always run on the
+  UI thread. `QSortFilterProxyModel.invalidateFilter()` is deprecated in Qt 6.10+, so the filter proxy
+  uses `beginFilterChange()`/`endFilterChange()`. Per T11.4 the toolbar's Restore/Star/Delete/Settings
+  are disabled with "coming in the next phase"; starring works via the table's ★ column. Label/notes
+  edits save on the UI thread (a short ledger write). Columns are sized to their contents on first launch;
+  after that the saved header state wins. The launch check ran with `QT_QPA_PLATFORM=offscreen` so no
+  window appeared on the user's desktop.
