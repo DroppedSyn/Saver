@@ -1386,7 +1386,7 @@ Tasks:
 - [x] **T00.1** `git init` has been done by the user. Verify `.gitignore` exists and covers §0.1.3. Add
   `docs/testing/.gitkeep`.
 - [x] **T00.2** `pyproject.toml` exactly per §3. `src/saver/__init__.py` (`__version__ = "0.1.0"`).
-- [ ] **T00.3** `src/saver/__main__.py` per §4.3. Stub `cli.py` with `main(argv)` handling only `--version`
+- [x] **T00.3** `src/saver/__main__.py` per §4.3. Stub `cli.py` with `main(argv)` handling only `--version`
   (prints `saver 0.1.0`) and `--help`. Stub `ui/app.py` `run_gui()` that opens an empty `QMainWindow` titled
   "Saver".
 - [ ] **T00.4** `./saver` per §4.2 (exact). `chmod +x` + `git update-index --chmod=+x`.
