@@ -38,12 +38,13 @@ from saver.core.models import (
     Event,
     EventType,
     FileEntry,
+    RetentionState,
     content_hash,
     new_backup_id,
 )
 from saver.core.module_loader import LoadReport, load_modules, unload_all
 from saver.core.resolve import STAGING_PREFIX, ResolvedFile, missing_required, resolve_files
-from saver.core.retention import RetentionDecision
+from saver.core.retention import RetentionDecision, decide
 from saver.core.settings import Settings
 from saver.core.storage import SnapshotFile, extract_members, verify_archive, write_archive
 from saver.module_api import GameModule, MetaField, SaveLocation
@@ -213,6 +214,7 @@ class SaverService:
         self.startup_notices: list[Notice] = []
         self.startup_integrity = IntegrityReport()
         self.startup_retention = RetentionDecision()
+        self.last_purged: list[BackupRecord] = []
 
     # ---- lifecycle ---------------------------------------------------------------------------
 
@@ -275,7 +277,7 @@ class SaverService:
                     "info",
                     f"Deleted {len(self.startup_retention.purge)} expired backup(s)",
                     "purged",
-                    list(self.startup_retention.purge),
+                    [f"{r.id}  {r.label}".rstrip() for r in self.last_purged],
                 )
             )
         rs = self.retention_status()
@@ -958,8 +960,50 @@ class SaverService:
     # ---- retention (wired up fully in P09) ---------------------------------------------------
 
     def apply_retention(self) -> RetentionDecision:
-        """Apply the retention policy (§12.2)."""
-        return RetentionDecision()
+        """Apply the retention policy (§12.2): mark, unmark, purge; save once; then unlink."""
+        with self._mutating():
+            now = self.clock.now()
+            rs = self.settings.retention
+            decision = decide(self.ledger.backups, now, rs.keep, rs.grace_days)
+            if decision.empty:
+                return decision
+            for bid, delete_after in decision.mark:
+                rec = self.ledger.get(bid)
+                rec.retention.state = RetentionState.MARKED
+                rec.retention.marked_at = iso(now)
+                rec.retention.delete_after = delete_after
+                self._event(EventType.MARK, bid, {"delete_after": delete_after})
+            for bid, reason in decision.unmark:
+                rec = self.ledger.get(bid)
+                rec.retention.state = RetentionState.ACTIVE
+                rec.retention.marked_at = None
+                rec.retention.delete_after = None
+                self._event(EventType.UNMARK, bid, {"reason": reason})
+            purged: list[BackupRecord] = []
+            for bid in decision.purge:
+                rec = self.ledger.get(bid)
+                if rec.starred:  # defensive: never purge a starred backup
+                    log.warning("retention: refusing to purge starred backup %s", bid)
+                    continue
+                self.ledger.remove(bid)
+                self._event(
+                    EventType.PURGE,
+                    bid,
+                    {"reason": "retention", "marked_at": rec.retention.marked_at},
+                )
+                purged.append(rec)
+            decision.purge = [r.id for r in purged]
+            self._save_ledger()
+            for rec in purged:
+                self._unlink_archive(rec)
+            self.last_purged = purged
+            log.info(
+                "retention: %d marked, %d unmarked, %d purged",
+                len(decision.mark),
+                len(decision.unmark),
+                len(purged),
+            )
+            return decision
 
     # ---- integrity ---------------------------------------------------------------------------
 

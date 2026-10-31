@@ -1528,12 +1528,12 @@ after (assert with a hash snapshot).
 ---
 
 ### P09: Retention · branch `phase-09-retention` · needs P08
-- [ ] **T09.1** `core/retention.py` `decide` (§12.1).
-- [ ] **T09.2** `SaverService.apply_retention` + wire it into startup, backup, delete, star/unstar and the
+- [x] **T09.1** `core/retention.py` `decide` (§12.1).
+- [x] **T09.2** `SaverService.apply_retention` + wire it into startup, backup, delete, star/unstar and the
   settings change (§12.2). `retention_status()`.
-- [ ] **T09.3** Notices for new marks and startup purges (§12.3), surfaced via `BackupResult.warnings` and
+- [x] **T09.3** Notices for new marks and startup purges (§12.3), surfaced via `BackupResult.warnings` and
   `startup_notices`.
-- [ ] **T09.4** All retention rows of §16.4 (pure + through the engine with `FrozenClock`).
+- [x] **T09.4** All retention rows of §16.4 (pure + through the engine with `FrozenClock`).
 **Acceptance:** the simulated 70-day test (create 12 → advance 59 days → nothing purged → advance 2 days →
 exactly 2 purged, and the events are present) passes.
 
@@ -1666,7 +1666,7 @@ checkbox) → pre-restore row appears → delete.
 | P06 | ☑ | ☑ | – | – |
 | P07 | ☑ | ☑ | – | – |
 | P08 | ☑ | ☑ | – | – |
-| P09 | ☐ | ☐ | – | – |
+| P09 | ☑ | ☑ | – | – |
 | P10 | ☐ | ☐ | B | ☐ ____ |
 | P11 | ☐ | ☐ | C | ☐ ____ |
 | P12 | ☐ | ☐ | D | ☐ ____ |
