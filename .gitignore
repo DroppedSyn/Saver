@@ -1,0 +1,54 @@
+# ---- Python / tooling ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.python-version
+.ruff_cache/
+.mypy_cache/
+.pytype/
+pip-wheel-metadata/
+
+# ---- Tests / coverage ----
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+# any scratch output a test or agent writes inside the repo
+.tmp/
+tmp/
+scratch/
+test_output/
+test-output/
+tests/_out/
+
+# ---- Saver runtime data (NEVER commit backups, ledgers or local settings) ----
+data/
+saver-data/
+ledger.json
+ledger.json.*
+*.tar.zst
+*.tar.zst.tmp
+*.lock
+settings.json
+settings.local.json
+*.log
+logs/
+
+# ---- Editors / OS ----
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# ---- Agent tooling local state ----
+.claude/settings.local.json
