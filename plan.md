@@ -1465,7 +1465,7 @@ warning text is returned.
 
 ### P04: Platform and Steam discovery · branch `phase-04-platform` · needs P01
 - [x] **T04.1** `platform/base.py`, `platform/__init__.py`.
-- [ ] **T04.2** `platform/linux.py` (§9.2) with an injectable `proc_root: Path = Path("/proc")` and an
+- [x] **T04.2** `platform/linux.py` (§9.2) with an injectable `proc_root: Path = Path("/proc")` and an
   injectable `home`.
 - [ ] **T04.3** `platform/vdf.py` (§9.3).
 - [ ] **T04.4** `platform/steam.py` (§9.4).
