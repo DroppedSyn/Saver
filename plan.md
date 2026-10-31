@@ -1611,7 +1611,7 @@ timeout: `timeout 5 ./saver; echo $?` → 124 is acceptable, and no traceback ap
 - [x] **T12.4** Context menu + keyboard shortcuts (§15.2). Wire up the toolbar actions.
 - [x] **T12.5** Retention banner actions (Show / Delete now) and the post-backup info dialog (§12.3).
 - [x] **T12.6** GUI tests for RestoreDialog, DeleteDialog and Settings (§16.4).
-- [ ] **T12.7** Version 0.4.0.
+- [x] **T12.7** Version 0.4.0.
 **Acceptance:** GUI tests are green, and a full offscreen flow test passes: backup → restore (with the
 checkbox) → pre-restore row appears → delete.
 
