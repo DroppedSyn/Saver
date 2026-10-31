@@ -1668,7 +1668,7 @@ checkbox) → pre-restore row appears → delete.
 | P07 | ☑ | ☑ | – | – |
 | P08 | ☑ | ☑ | – | – |
 | P09 | ☑ | ☑ | – | – |
-| P10 | ☐ | ☐ | B | ☐ ____ |
+| P10 | ☑ | ☑ | B | ☑ 2026-10-31 |
 | P11 | ☐ | ☐ | C | ☐ ____ |
 | P12 | ☐ | ☐ | D | ☐ ____ |
 | P13 | ☐ | ☐ | E | ☐ ____ |
@@ -1744,3 +1744,5 @@ checkbox) → pre-restore row appears → delete.
   CLI resolves any unique prefix of ≥ 4 characters (`SaverService.resolve_id`, new `AmbiguousIdError`,
   exit 1). Ordering is unaffected (it uses `created_at`, then the id as a tie-break). §6.2 was updated
   accordingly.
+- 2026-10-31 · Gate B · Passed. B13: no Steam Cloud prompt appeared when launching after a restore
+  (Steam Cloud is enabled for MSC on this machine). The v1 warning-only approach stands.
