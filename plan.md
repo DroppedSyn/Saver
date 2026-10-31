@@ -1430,7 +1430,7 @@ untracked junk).
   `rmtree_quiet`.
 - [ ] **T01.4** `core/paths.py` (§5.3).
 - [ ] **T01.5** `core/logging_setup.py` (§5.5).
-- [ ] **T01.6** `core/settings.py` (§7).
+- [x] **T01.6** `core/settings.py` (§7).
 - [ ] **T01.7** `core/models.py` (§6.1–6.3), including `content_hash()` and `new_backup_id(clock, existing)`.
 - [ ] **T01.8** `core/lock.py` (§5.4).
 - [ ] **T01.9** Tests: fsutil, paths, settings, models (serialization only), lock (a second `InstanceLock` in
