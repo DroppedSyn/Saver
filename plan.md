@@ -1754,3 +1754,8 @@ checkbox) → pre-restore row appears → delete.
   edits save on the UI thread (a short ledger write). Columns are sized to their contents on first launch;
   after that the saved header state wins. The launch check ran with `QT_QPA_PLATFORM=offscreen` so no
   window appeared on the user's desktop.
+- 2026-11-01 · Gate C · C1–C8 passed. C9 feedback: make the menu more ergonomic → the user chose a
+  classic menu bar (File · Backup · View · Help) listing every action with its shortcut, plus a slimmer
+  toolbar (Back up now, Restore…, icon-only Refresh/Settings). Star/Unstar (Ctrl+D, acts on the
+  selection) and Edit label (F2) are wired now. Restore/Delete/Settings stay disabled until P12. View
+  filters use Ctrl+1/2/3 and stay in sync with the filter buttons. Re-test step C10 added to GATE-C.md.

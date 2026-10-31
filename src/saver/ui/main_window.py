@@ -4,7 +4,7 @@ import logging
 from typing import Any
 
 from PySide6.QtCore import QItemSelectionModel, QModelIndex, QSettings, Qt
-from PySide6.QtGui import QAction, QCloseEvent, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
@@ -76,33 +76,163 @@ class MainWindow(QMainWindow):
 
     def _build_actions(self) -> None:
         sp = QStyle.StandardPixmap
+
+        def act(
+            text: str,
+            icon: str | None,
+            fb: QStyle.StandardPixmap | None,
+            shortcut: str | None,
+            tip: str,
+        ) -> QAction:
+            a = QAction(text, self)
+            if icon and fb is not None:
+                a.setIcon(theme_icon(icon, fb, self))
+            if shortcut:
+                a.setShortcut(QKeySequence(shortcut))
+            a.setToolTip(f"{tip} ({shortcut})" if shortcut else tip)
+            a.setStatusTip(tip)
+            return a
+
+        self.act_backup = act(
+            "&Back up now",
+            "document-save",
+            sp.SP_DialogSaveButton,
+            "Ctrl+B",
+            "Back up the selected game's current save",
+        )
+        self.act_restore = act(
+            "&Restore…",
+            "document-revert",
+            sp.SP_BrowserReload,
+            "Ctrl+R",
+            "Restore files from the selected backup",
+        )
+        self.act_star = act(
+            "&Star / Unstar",
+            "starred-symbolic",
+            sp.SP_DialogYesButton,
+            "Ctrl+D",
+            "Keep the selected backup forever (or remove the star)",
+        )
+        self.act_edit = act(
+            "&Edit label…",
+            "document-edit",
+            sp.SP_FileDialogContentsView,
+            "F2",
+            "Edit the selected backup's label and notes",
+        )
+        self.act_delete = act(
+            "&Delete…", "edit-delete", sp.SP_TrashIcon, "Del", "Delete the selected backup(s)"
+        )
+        self.act_refresh = act(
+            "&Refresh",
+            "view-refresh",
+            sp.SP_BrowserReload,
+            "F5",
+            "Re-scan save folders and backups",
+        )
+        self.act_settings = act(
+            "&Settings…",
+            "configure",
+            sp.SP_FileDialogDetailedView,
+            "Ctrl+,",
+            "Retention, modules and Steam settings",
+        )
+        self.act_open_save = act(
+            "Open &save folder",
+            "folder-open",
+            sp.SP_DirOpenIcon,
+            None,
+            "Open the selected game's save folder",
+        )
+        self.act_open_data = act(
+            "Open &data folder",
+            "folder",
+            sp.SP_DirIcon,
+            None,
+            "Open Saver's data folder (ledger, backups, logs)",
+        )
+        self.act_quit = act(
+            "&Quit", "application-exit", sp.SP_DialogCloseButton, "Ctrl+Q", "Quit Saver"
+        )
+        self.act_log = act("Open &log file", "text-x-log", sp.SP_FileIcon, None, "Open saver.log")
+        self.act_about = act(
+            "&About Saver",
+            "help-about",
+            sp.SP_MessageBoxInformation,
+            None,
+            "Version and data folder",
+        )
+
+        self.act_backup.triggered.connect(self.on_backup)
+        self.act_star.triggered.connect(self.on_star_selected)
+        self.act_edit.triggered.connect(self.on_edit_label)
+        self.act_refresh.triggered.connect(self.refresh)
+        self.act_open_save.triggered.connect(self._open_save_folder)
+        self.act_open_data.triggered.connect(
+            lambda: self.service.platform.open_folder(self.service.data_dir)
+        )
+        self.act_log.triggered.connect(
+            lambda: self.service.platform.open_folder(paths.logs_root() / "saver.log")
+        )
+        self.act_quit.triggered.connect(self.close)
+        self.act_about.triggered.connect(self.on_about)
+        for a in (self.act_restore, self.act_delete, self.act_settings):
+            a.setEnabled(False)
+            a.setToolTip(f"{a.text().replace('&', '').rstrip('…')}: {NEXT_PHASE.lower()}")
+
+        self.filter_actions: dict[str, QAction] = {}
+        group = QActionGroup(self)
+        group.setExclusive(True)
+        for mode, text, key in (
+            (FILTER_ALL, "&All backups", "Ctrl+1"),
+            (FILTER_STARRED, "&Starred only", "Ctrl+2"),
+            (FILTER_MARKED, "&Marked for deletion", "Ctrl+3"),
+        ):
+            a = QAction(text, self)
+            a.setCheckable(True)
+            a.setShortcut(QKeySequence(key))
+            a.triggered.connect(lambda _=False, m=mode: self.set_filter(m))
+            group.addAction(a)
+            self.filter_actions[mode] = a
+        self.filter_actions[FILTER_ALL].setChecked(True)
+
+        mb = self.menuBar()
+        m = mb.addMenu("&File")
+        m.addAction(self.act_settings)
+        m.addSeparator()
+        m.addAction(self.act_open_save)
+        m.addAction(self.act_open_data)
+        m.addSeparator()
+        m.addAction(self.act_quit)
+        m = mb.addMenu("&Backup")
+        for a in (self.act_backup, self.act_restore, self.act_star, self.act_edit):
+            m.addAction(a)
+        m.addSeparator()
+        m.addAction(self.act_delete)
+        m = mb.addMenu("&View")
+        for a in self.filter_actions.values():
+            m.addAction(a)
+        m.addSeparator()
+        m.addAction(self.act_refresh)
+        m = mb.addMenu("&Help")
+        m.addAction(self.act_log)
+        m.addAction(self.act_about)
+
         tb = QToolBar("Main")
         tb.setObjectName("main_toolbar")
         tb.setMovable(False)
         tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.addToolBar(tb)
-
-        def act(text: str, icon: str, fb: QStyle.StandardPixmap, shortcut: str | None) -> QAction:
-            a = QAction(theme_icon(icon, fb, self), text, self)
-            if shortcut:
-                a.setShortcut(QKeySequence(shortcut))
-            tb.addAction(a)
-            return a
-
-        self.act_backup = act("Back up now", "document-save", sp.SP_DialogSaveButton, "Ctrl+B")
-        self.act_restore = act("Restore…", "document-revert", sp.SP_BrowserReload, "Ctrl+R")
-        self.act_star = act("Star", "starred-symbolic", sp.SP_DialogYesButton, None)
-        self.act_delete = act("Delete…", "edit-delete", sp.SP_TrashIcon, "Del")
+        tb.addAction(self.act_backup)
+        tb.addAction(self.act_restore)
         tb.addSeparator()
-        self.act_refresh = act("Refresh", "view-refresh", sp.SP_BrowserReload, "F5")
-        self.act_settings = act("Settings", "configure", sp.SP_FileDialogDetailedView, "Ctrl+,")
-        self.act_backup.triggered.connect(self.on_backup)
-        self.act_refresh.triggered.connect(self.refresh)
-        for a in (self.act_restore, self.act_star, self.act_delete, self.act_settings):
-            a.setEnabled(False)
-            a.setToolTip(f"{a.text().rstrip('…')}: {NEXT_PHASE.lower()}")
-        self.act_backup.setToolTip("Back up the selected game's current save (Ctrl+B)")
-        self.act_refresh.setToolTip("Re-scan save folders and backups (F5)")
+        for a in (self.act_refresh, self.act_settings):
+            tb.addAction(a)
+            btn = tb.widgetForAction(a)
+            if btn is not None:
+                btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self.addToolBar(tb)
+        self.toolbar = tb
 
     def _build_ui(self) -> None:
         central = QWidget()
@@ -449,6 +579,10 @@ class MainWindow(QMainWindow):
         )
         self.act_backup.setEnabled(can_backup)
         self.act_refresh.setEnabled(not self.busy)
+        has_sel = bool(self.selected_records())
+        self.act_star.setEnabled(not self.busy and has_sel)
+        self.act_edit.setEnabled(len(self.selected_records()) == 1)
+        self.act_open_save.setEnabled(self._location is not None and self._location.exists)
 
     # ---- selection ---------------------------------------------------------------------------
 
@@ -478,10 +612,12 @@ class MainWindow(QMainWindow):
         recs = self.selected_records()
         r = recs[0] if len(recs) == 1 else None
         self.details.set_record(r, missing=bool(r and r.id in self.model.missing))
+        self._update_actions()
 
     def set_filter(self, mode: str) -> None:
-        """All / starred / marked."""
+        """All / starred / marked (keeps the buttons and View menu in sync)."""
         self.filter_buttons[mode].setChecked(True)
+        self.filter_actions[mode].setChecked(True)
         self.proxy.set_mode(mode)
 
     # ---- actions -----------------------------------------------------------------------------
@@ -495,6 +631,46 @@ class MainWindow(QMainWindow):
             return
         rec = self.model.record(self.proxy.mapToSource(index).row())
         self.toggle_star(rec)
+
+    def on_star_selected(self) -> None:
+        """Star the selection (or unstar it if every selected backup is already starred)."""
+        recs = self.selected_records()
+        if not recs or self.busy:
+            return
+        new = not all(r.starred for r in recs)
+        ids = [r.id for r in recs]
+
+        def work() -> None:
+            for bid in ids:
+                self.service.set_starred(bid, new)
+
+        run_in_background(
+            self,
+            work,
+            on_done=lambda _: self._after_change(
+                ids[0] if len(ids) == 1 else None,
+                f"{'Starred' if new else 'Unstarred'} {len(ids)} backup(s)",
+            ),
+            busy_text="Starring…" if new else "Unstarring…",
+        )
+
+    def on_edit_label(self) -> None:
+        """Jump to the label field of the selected backup."""
+        if self.details.record is None:
+            return
+        self.details.label_edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.details.label_edit.selectAll()
+
+    def on_about(self) -> None:
+        """Version and data folder."""
+        import saver
+
+        self.message(
+            "info",
+            "About Saver",
+            f"Saver {saver.__version__}\nModular game-save backups.\n\n"
+            f"Data folder: {self.service.data_dir}",
+        )
 
     def toggle_star(self, rec: BackupRecord) -> None:
         """Star/unstar in the background, then refresh."""

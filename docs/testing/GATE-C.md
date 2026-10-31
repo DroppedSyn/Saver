@@ -9,17 +9,17 @@ and Settings are greyed out on purpose** ("coming in the next phase"); they arri
 
 | Step | Action | Expected | Result (pass/fail/notes) |
 |---|---|---|---|
-| C1 | `./saver` | The window opens sharp on the 3440×1440 display, uses the native KDE look, and shows the Gate B backups | |
-| C2 | Click My Summer Car | The header shows the path, size, last-saved time and Steam Cloud warning | |
-| C3 | Back up now → label "gate C", tick "Keep forever" | A new ★ row appears at the top; the status bar confirms | |
-| C4 | Back up now again immediately | Duplicate prompt; "No" aborts | |
-| C5 | Click ☆ on an older row, then click ★ again | It toggles both ways. The Retention column changes "Kept forever" ↔ blank | |
-| C6 | Edit a label/notes in the details pane, restart the app | The edits persist | |
-| C7 | Resize panes, close, reopen | The layout is remembered | |
-| C8 | Start a second `./saver` while the first is open | "Saver is already running" | |
-| C9 | General impression: readability, spacing, column widths | Free-form feedback → becomes fix commits | |
+| C1 | `./saver` | The window opens sharp on the 3440×1440 display, uses the native KDE look, and shows the Gate B backups || pass |
+| C2 | Click My Summer Car | The header shows the path, size, last-saved time and Steam Cloud warning || pass |
+| C3 | Back up now → label "gate C", tick "Keep forever" | A new ★ row appears at the top; the status bar confirms || pass |
+| C4 | Back up now again immediately | Duplicate prompt; "No" aborts || pass |
+| C5 | Click ☆ on an older row, then click ★ again | It toggles both ways. The Retention column changes "Kept forever" ↔ blank || pass |
+| C6 | Edit a label/notes in the details pane, restart the app | The edits persist || pass |
+| C7 | Resize panes, close, reopen | The layout is remembered || pass |
+| C8 | Start a second `./saver` while the first is open | "Saver is already running" || pass |
+| C9 | General impression: readability, spacing, column widths | Free-form feedback → becomes fix commits || feedback: "re-work the menu a bit to make it more ergonomic" → chose a classic menu bar (fix commit; re-test in C10) |
+| C10 | (re-test after the C9 fix) `./saver`: use the new menu bar: File · Backup · View · Help. Select a row → Backup ▸ Star / Unstar (Ctrl+D); F2 jumps to the label; View ▸ Starred only (Ctrl+2) also flips the filter buttons; Help ▸ About shows 0.3.0 | Menus list every action with its shortcut; toolbar is slimmer (Back up now, Restore…, then icon-only Refresh and Settings); Restore/Delete/Settings still greyed until Gate D | |
 
-Notes:
 - C6: a label saves when you press Enter or click elsewhere; notes save when you click out of the
   notes box.
 - Shortcuts: Ctrl+B back up, F5 refresh. The filter buttons (All / ★ Starred / Marked) and the search

@@ -237,3 +237,67 @@ def test_run_gui_ledger_error(qtbot, env, monkeypatch) -> None:
     monkeypatch.setattr(app.QMessageBox, "critical", lambda *a: shown.append(a[2]))
     assert app.run_gui() == 2
     assert "unreadable" in shown[0]
+
+
+def test_menu_bar_structure(make_window) -> None:
+    w = make_window()
+    menus = {a.text().replace("&", ""): a.menu() for a in w.menuBar().actions()}
+    assert list(menus) == ["File", "Backup", "View", "Help"]
+
+    def items(name):
+        return [a.text().replace("&", "") for a in menus[name].actions() if not a.isSeparator()]
+
+    assert items("Backup") == ["Back up now", "Restore…", "Star / Unstar", "Edit label…", "Delete…"]
+    assert items("View") == ["All backups", "Starred only", "Marked for deletion", "Refresh"]
+    assert items("File") == ["Settings…", "Open save folder", "Open data folder", "Quit"]
+    shortcuts = {
+        a.text().replace("&", ""): a.shortcut().toString() for a in menus["Backup"].actions()
+    }
+    assert shortcuts["Back up now"] == "Ctrl+B" and shortcuts["Star / Unstar"] == "Ctrl+D"
+    assert shortcuts["Edit label…"] == "F2"
+    toolbar = [a.text().replace("&", "") for a in w.toolbar.actions() if not a.isSeparator()]
+    assert toolbar == ["Back up now", "Restore…", "Refresh", "Settings…"]
+    assert not w.act_restore.isEnabled() and not w.act_delete.isEnabled()
+
+
+def test_star_action_on_selection(qtbot, make_window, svc, env) -> None:
+    a = svc.create_backup("my_summer_car").record
+    env.clock.advance(minutes=1)
+    b = svc.create_backup("my_summer_car", allow_duplicate=True).record
+    w = make_window()
+    assert not w.act_star.isEnabled()  # nothing selected
+    w.table.selectAll()
+    assert w.act_star.isEnabled() and not w.act_edit.isEnabled()  # edit needs exactly one
+    w.act_star.trigger()
+    qtbot.waitUntil(lambda: svc.get(a.id).starred and svc.get(b.id).starred, timeout=5000)
+    wait_idle(qtbot, w)
+    w.table.selectAll()
+    w.act_star.trigger()  # all starred → unstar all
+    qtbot.waitUntil(lambda: not svc.get(a.id).starred and not svc.get(b.id).starred, timeout=5000)
+    wait_idle(qtbot, w)
+
+
+def test_view_menu_syncs_filter(make_window, svc) -> None:
+    svc.create_backup("my_summer_car", star=True)
+    w = make_window()
+    w.filter_actions[FILTER_STARRED].trigger()
+    assert w.proxy.mode == FILTER_STARRED and w.filter_buttons[FILTER_STARRED].isChecked()
+    w.filter_buttons[FILTER_MARKED].click()
+    assert w.filter_actions[FILTER_MARKED].isChecked() and w.proxy.rowCount() == 0
+
+
+def test_edit_label_action(qtbot, make_window, svc) -> None:
+    r = svc.create_backup("my_summer_car", label="abc").record
+    w = make_window()
+    w.show()
+    qtbot.waitExposed(w)
+    w.select_backup(r.id)
+    assert w.act_edit.isEnabled()
+    w.act_edit.trigger()
+    assert w.details.label_edit.selectedText() == "abc"
+
+
+def test_about(make_window) -> None:
+    w = make_window()
+    w.act_about.trigger()
+    assert w.messages[-1][1] == "About Saver" and "0.3.0" in w.messages[-1][2]
