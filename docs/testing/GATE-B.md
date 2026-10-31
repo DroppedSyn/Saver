@@ -14,19 +14,19 @@ made before that change keeps its old timestamp-style id, and both kinds work.
 
 | Step | Action | Expected | Result (pass/fail/notes) |
 |---|---|---|---|
-| B1 | `./saver locations` | Shows My Summer Car, the real path, 6 files, ~1.7 MiB (≈1.8 MB), the Steam Cloud warning || pass |
-| B2 | `./saver backup my_summer_car --label "gate B baseline"` | Prints the new id, size and money/days. No errors || pass |
-| B3 | `./saver backup my_summer_car` again (without playing) | Refused as a duplicate, naming B2's id (exit 1; check with `echo $status` in fish) || pass (refused, naming the baseline id; seen as "identical to existing backup 20261031T222224Z-14605e") |
-| B4 | Play MSC briefly, **save in game**, quit the game. `./saver backup my_summer_car --label "after play"` | New backup; money/days reflect the new state || pass |
-| B5 | `./saver list` | Two rows, newest first, money/days columns filled || pass |
-| B6 | Start MSC, leave it at the menu. `./saver restore <B2 id> --yes` | **Refused**: "Close My Summer Car before restoring" (exit 2) || pass |
-| B7 | Quit MSC. `./saver restore <B2 id> --yes` | Restores; reports a pre-restore backup id. `./saver list` shows a pre-restore row || pass |
-| B8 | Launch MSC and load | The game is in the **baseline** state (B2), not the B4 state || pass |
-| B9 | Quit. `./saver restore <pre-restore id> --yes` | Back to the B4 state (verify in game) || pass |
-| B10 | `./saver star <B2 id>`; `./saver list --starred` | B2 shows ★ || pass |
-| B11 | `./saver delete <B2 id> --yes` | Refused (starred). With `--force-starred` → deleted || pass |
-| B12 | Inspect `data/` in a file manager | `ledger.json` is readable; archives are in `backups/my_summer_car/default/` || pass |
-| B13 | Note any Steam Cloud prompt that appeared at B8/B9 launch | Record it in the Result column (informs §18) || pass: no Steam Cloud prompt appeared at B8/B9 launch |
+| B1 | `./saver locations` | Shows My Summer Car, the real path, 6 files, ~1.7 MiB (≈1.8 MB), the Steam Cloud warning | pass |
+| B2 | `./saver backup my_summer_car --label "gate B baseline"` | Prints the new id, size and money/days. No errors | pass |
+| B3 | `./saver backup my_summer_car` again (without playing) | Refused as a duplicate, naming B2's id (exit 1; check with `echo $status` in fish) | pass (refused, naming the baseline id; seen as "identical to existing backup 20261031T222224Z-14605e") |
+| B4 | Play MSC briefly, **save in game**, quit the game. `./saver backup my_summer_car --label "after play"` | New backup; money/days reflect the new state | pass |
+| B5 | `./saver list` | Two rows, newest first, money/days columns filled | pass |
+| B6 | Start MSC, leave it at the menu. `./saver restore <B2 id> --yes` | **Refused**: "Close My Summer Car before restoring" (exit 2) | pass |
+| B7 | Quit MSC. `./saver restore <B2 id> --yes` | Restores; reports a pre-restore backup id. `./saver list` shows a pre-restore row | pass |
+| B8 | Launch MSC and load | The game is in the **baseline** state (B2), not the B4 state | pass |
+| B9 | Quit. `./saver restore <pre-restore id> --yes` | Back to the B4 state (verify in game) | pass |
+| B10 | `./saver star <B2 id>`; `./saver list --starred` | B2 shows ★ | pass |
+| B11 | `./saver delete <B2 id> --yes` | Refused (starred). With `--force-starred` → deleted | pass |
+| B12 | Inspect `data/` in a file manager | `ledger.json` is readable; archives are in `backups/my_summer_car/default/` | pass |
+| B13 | Note any Steam Cloud prompt that appeared at B8/B9 launch | Record it in the Result column (informs §18) | pass: no Steam Cloud prompt appeared at B8/B9 launch |
 
 Notes:
 - By default a restore brings back `defaultES2File.txt`, `items.txt`, `meshsave.txt` and `graveyard.txt`.
