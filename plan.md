@@ -499,9 +499,10 @@ Each record has `to_dict()` / `from_dict(d)`. `from_dict` pops known keys and pu
 `extra`. `to_dict` merges `extra` back. The same applies at the top level of the ledger.
 
 ### 6.2 IDs and timestamps
-- `backup_id = f"{now:%Y%m%dT%H%M%SZ}-{secrets.token_hex(3)}"` (UTC). Regenerate on collision with an
-  existing id.
-  Regex: `^\d{8}T\d{6}Z-[0-9a-f]{6}$`.
+- `backup_id = str(uuid.uuid4())` (lowercase, hyphenated). Regenerate on collision with an existing id.
+  Regex: `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`. Legacy timestamp ids
+  (`^\d{8}T\d{6}Z-[0-9a-f]{6}$`, written by 0.2.0) remain valid when loading. *(Changed 2026-10-31 at the
+  user's request; see §18.)* The CLI accepts a unique id prefix of ≥ 4 characters.
 - Timestamps are ISO-8601 UTC with second precision and a trailing `Z`: `now.strftime("%Y-%m-%dT%H:%M:%SZ")`.
   Use helpers `iso(dt)` and `parse_iso(s)` in `core/clock.py`. **Never** use naive datetimes.
 - `Clock` protocol: `now() -> datetime` (tz-aware UTC). `SystemClock` for production, `FrozenClock(dt)` with
@@ -1737,3 +1738,9 @@ checkbox) → pre-restore row appears → delete.
   `format_table`) live in `src/saver/fmt.py` so the CLI doesn't import `saver.ui`. `ui/formatting.py`
   (P11) will reuse them. `check --adopt-orphans` exists but exits 1 ("not available yet") until P13.
   Restore/delete without `--yes` are refused before the service opens (no lock taken).
+- 2026-10-31 · P10/Gate B · **Backup ids are now UUID4s** (user request during Gate B). New backups get
+  `str(uuid.uuid4())`. Ledger validation also accepts the legacy timestamp format, so the user's existing
+  Gate B backup (`20261031T222224Z-14605e`, checked by loading a copy of the ledger) keeps working. The
+  CLI resolves any unique prefix of ≥ 4 characters (`SaverService.resolve_id`, new `AmbiguousIdError`,
+  exit 1). Ordering is unaffected (it uses `created_at`, then the id as a tie-break). §6.2 was updated
+  accordingly.

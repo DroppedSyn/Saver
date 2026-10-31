@@ -73,6 +73,10 @@ class BackupNotFoundError(SaverError):
     """No backup with that id."""
 
 
+class AmbiguousIdError(SaverError):
+    """A backup id prefix matches more than one backup."""
+
+
 class DuplicateBackupError(SaverError):
     """An identical backup already exists."""
 

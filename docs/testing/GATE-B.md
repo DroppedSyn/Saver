@@ -8,7 +8,9 @@ report back.
 **Optional extra safety net before you start:** copy your save folder somewhere by hand, e.g.
 `cp -a "/mnt/peripheralSSD/SteamLibrary/steamapps/compatdata/516750/pfx/drive_c/users/steamuser/AppData/LocalLow/Amistech/My Summer Car" ~/msc-save-manual-copy`
 
-Tip: `./saver list` shows the IDs. Wherever a step says `<B2 id>`, paste the ID that B2 printed.
+Tip: `./saver list` shows the IDs. Wherever a step says `<B2 id>`, use the ID that B2 printed. Any
+unique prefix of 4+ characters works, e.g. `./saver star 3f2a`. New backups get UUID4 ids. A backup
+made before that change keeps its old timestamp-style id, and both kinds work.
 
 | Step | Action | Expected | Result (pass/fail/notes) |
 |---|---|---|---|

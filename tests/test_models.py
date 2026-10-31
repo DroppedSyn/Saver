@@ -1,7 +1,6 @@
 import copy
-from datetime import UTC, datetime
+import uuid
 
-from saver.core.clock import FrozenClock
 from saver.core.models import (
     BACKUP_ID_RE,
     BackupKind,
@@ -11,11 +10,12 @@ from saver.core.models import (
     FileEntry,
     RetentionState,
     content_hash,
+    is_valid_backup_id,
     new_backup_id,
 )
 
 RECORD = {
-    "id": "20261031T193000Z-a1b2c3",
+    "id": "6f1c2d3e-4b5a-4c7d-9e8f-0a1b2c3d4e5f",
     "module_id": "my_summer_car",
     "module_version": "1.0.0",
     "location_id": "default",
@@ -28,7 +28,7 @@ RECORD = {
     "source_newest_mtime": "2026-10-31T19:22:04Z",
     "host": "cachyos",
     "app_version": "0.1.0",
-    "archive": "backups/my_summer_car/default/20261031T193000Z-a1b2c3.tar.zst",
+    "archive": "backups/my_summer_car/default/6f1c2d3e-4b5a-4c7d-9e8f-0a1b2c3d4e5f.tar.zst",
     "archive_size": 412345,
     "total_size": 1789013,
     "file_count": 1,
@@ -86,10 +86,18 @@ def test_content_hash_order_and_mtime_independent() -> None:
     assert content_hash([a, b]) != content_hash([a, c])
 
 
-def test_new_backup_id(monkeypatch) -> None:
-    clock = FrozenClock(datetime(2026, 10, 31, 19, 30, tzinfo=UTC))
-    bid = new_backup_id(clock)
-    assert BACKUP_ID_RE.match(bid) and bid.startswith("20261031T193000Z-")
-    tokens = iter(["aaaaaa", "aaaaaa", "bbbbbb"])
-    monkeypatch.setattr("secrets.token_hex", lambda n: next(tokens))
-    assert new_backup_id(clock, ["20261031T193000Z-aaaaaa"]) == "20261031T193000Z-bbbbbb"
+def test_new_backup_id_is_uuid4(monkeypatch) -> None:
+    bid = new_backup_id()
+    assert BACKUP_ID_RE.match(bid) and uuid.UUID(bid).version == 4
+    a, b = uuid.UUID(int=1, version=4), uuid.UUID(int=2, version=4)
+    seq = iter([a, a, b])
+    monkeypatch.setattr("uuid.uuid4", lambda: next(seq))
+    assert new_backup_id([str(a)]) == str(b)
+
+
+def test_legacy_ids_still_valid() -> None:
+    assert is_valid_backup_id("20261031T193000Z-a1b2c3")
+    assert is_valid_backup_id(new_backup_id())
+    assert not is_valid_backup_id("nope")
+    assert not is_valid_backup_id("6F1C2D3E-4B5A-4C7D-9E8F-0A1B2C3D4E5F")  # uppercase rejected
+    assert not is_valid_backup_id("6f1c2d3e-4b5a-1c7d-9e8f-0a1b2c3d4e5f")  # not version 4

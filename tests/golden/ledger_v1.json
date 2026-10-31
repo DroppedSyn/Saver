@@ -3,7 +3,7 @@
   "backups": [
     {
       "app_version": "0.1.0",
-      "archive": "backups/my_summer_car/default/20261031T193000Z-a1b2c3.tar.zst",
+      "archive": "backups/my_summer_car/default/6f1c2d3e-4b5a-4c7d-9e8f-0a1b2c3d4e5f.tar.zst",
       "archive_size": 412345,
       "content_hash": "sha256:2b253637f5e53eaacc3dee9ebddfee3b6115877e053ef31d2f17122e5378bc04",
       "created_at": "2026-10-31T19:30:00Z",
@@ -31,7 +31,7 @@
         }
       },
       "host": "cachyos",
-      "id": "20261031T193000Z-a1b2c3",
+      "id": "6f1c2d3e-4b5a-4c7d-9e8f-0a1b2c3d4e5f",
       "kind": "manual",
       "label": "Before first drive to Peräjärvi",
       "location_id": "default",
@@ -54,7 +54,7 @@
   ],
   "events": [
     {
-      "backup_id": "20261031T193000Z-a1b2c3",
+      "backup_id": "6f1c2d3e-4b5a-4c7d-9e8f-0a1b2c3d4e5f",
       "details": {
         "archive_size": 412345,
         "duration_ms": 850,

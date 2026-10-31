@@ -41,7 +41,11 @@ FILES = {
     "items.txt": b"items" * 1000,
     "sub/dir/ä.txt": "Peräjärvi".encode(),
 }
-MANIFEST = {"id": "20261031T193000Z-a1b2c3", "created_at": "2026-10-31T19:30:00Z", "label": "ä"}
+MANIFEST = {
+    "id": "6f1c2d3e-4b5a-4c7d-9e8f-0a1b2c3d4e5f",
+    "created_at": "2026-10-31T19:30:00Z",
+    "label": "ä",
+}
 
 
 @pytest.fixture

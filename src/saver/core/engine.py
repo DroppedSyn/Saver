@@ -16,6 +16,8 @@ import saver
 from saver.core import paths
 from saver.core.clock import Clock, SystemClock, iso, iso_from_timestamp, parse_iso
 from saver.core.errors import (
+    AmbiguousIdError,
+    BackupNotFoundError,
     DuplicateBackupError,
     GameRunningError,
     IntegrityError,
@@ -58,6 +60,7 @@ LABEL_MAX = 120
 NOTES_MAX = 10_000
 SNAPSHOT_ATTEMPTS = 3
 SNAPSHOT_RETRY_DELAY = 0.5
+MIN_ID_PREFIX = 4
 NOT_FOUND_HINT = "Set a path override in Settings → Steam"
 
 
@@ -457,6 +460,26 @@ class SaverService:
         """One backup record."""
         return self.ledger.get(backup_id)
 
+    def resolve_id(self, text: str) -> str:
+        """Full backup id from an exact id or a unique prefix (at least 4 characters)."""
+        text = text.strip().lower()
+        if self.ledger.has(text):
+            return text
+        if len(text) < MIN_ID_PREFIX:
+            raise BackupNotFoundError(
+                f"No backup with id {text}",
+                hint=f"Give the full id or at least {MIN_ID_PREFIX} characters of it.",
+            )
+        hits = [r.id for r in self.ledger.backups if r.id.startswith(text)]
+        if not hits:
+            raise BackupNotFoundError(f"No backup with id {text}")
+        if len(hits) > 1:
+            raise AmbiguousIdError(
+                f"{len(hits)} backups start with {text}",
+                hint="Type more characters: " + ", ".join(sorted(hits)[:5]),
+            )
+        return hits[0]
+
     def is_game_running(self, module_id: str) -> bool:
         """True if the module's game process is running."""
         module = self._module(module_id)
@@ -635,7 +658,7 @@ class SaverService:
         if self.is_game_running(module_id):
             warnings.append(f"{module.display_name} is running; the save may be mid-write")
 
-        backup_id = new_backup_id(self.clock, (r.id for r in self.ledger.backups))
+        backup_id = new_backup_id(r.id for r in self.ledger.backups)
         log.info("backup %s started (%s/%s, %s)", backup_id, module_id, location_id, kind)
         snap = paths.tmp_root() / backup_id
         dest: Path | None = None

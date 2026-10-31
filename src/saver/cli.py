@@ -13,6 +13,7 @@ from typing import Any, NoReturn
 from saver import __version__
 from saver.core.engine import LocationStatus, SaverService
 from saver.core.errors import (
+    AmbiguousIdError,
     BackupNotFoundError,
     ConfigError,
     DuplicateBackupError,
@@ -30,6 +31,7 @@ log = logging.getLogger("saver.cli")
 
 EXIT_OK, EXIT_USER, EXIT_FAILED, EXIT_LOCKED = 0, 1, 2, 3
 USER_ERRORS = (
+    AmbiguousIdError,
     BackupNotFoundError,
     ModuleNotLoadedError,
     LocationNotFoundError,
@@ -74,7 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--starred", action="store_true", help="only starred backups")
     sp.add_argument("--marked", action="store_true", help="only backups marked for deletion")
     sp = cmd("show", "show one backup in detail", json_flag=True)
-    sp.add_argument("backup_id", metavar="BACKUP_ID")
+    sp.add_argument("backup_id", metavar="BACKUP_ID", help="backup id (or a unique prefix of it)")
     sp = cmd("backup", "back up the current save")
     sp.add_argument("module", metavar="MODULE")
     sp.add_argument("--location", default="default", metavar="ID")
@@ -83,7 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--star", action="store_true", help="keep forever")
     sp.add_argument("--allow-duplicate", action="store_true", help="back up even if identical")
     sp = cmd("restore", "restore files from a backup (needs --yes)")
-    sp.add_argument("backup_id", metavar="BACKUP_ID")
+    sp.add_argument("backup_id", metavar="BACKUP_ID", help="backup id (or a unique prefix of it)")
     g = sp.add_mutually_exclusive_group()
     g.add_argument("--files", metavar="a,b,...", help="comma-separated files to restore")
     g.add_argument("--all-files", action="store_true", help="restore every file in the backup")
@@ -95,13 +97,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--yes", action="store_true", help="confirm")
     for name, text in (("star", "keep a backup forever"), ("unstar", "remove the star")):
         sp = cmd(name, text)
-        sp.add_argument("backup_id", metavar="BACKUP_ID")
+        sp.add_argument(
+            "backup_id", metavar="BACKUP_ID", help="backup id (or a unique prefix of it)"
+        )
     sp = cmd("edit", "change a backup's label or notes")
-    sp.add_argument("backup_id", metavar="BACKUP_ID")
+    sp.add_argument("backup_id", metavar="BACKUP_ID", help="backup id (or a unique prefix of it)")
     sp.add_argument("--label", metavar="TEXT")
     sp.add_argument("--notes", metavar="TEXT")
     sp = cmd("delete", "delete a backup (needs --yes)")
-    sp.add_argument("backup_id", metavar="BACKUP_ID")
+    sp.add_argument("backup_id", metavar="BACKUP_ID", help="backup id (or a unique prefix of it)")
     sp.add_argument("--yes", action="store_true", help="confirm")
     sp.add_argument("--force-starred", action="store_true", help="allow deleting a starred backup")
     cmd("retention", "show retention settings and backups marked for deletion", json_flag=True)
@@ -458,6 +462,8 @@ def main(argv: list[str]) -> int:
             for d in n.details[:10]:
                 _err("notice", f"  {d}")
         try:
+            if getattr(args, "backup_id", None):
+                args.backup_id = svc.resolve_id(args.backup_id)
             return COMMANDS[args.command](svc, args)
         except UsageError as e:
             _err("error", str(e))

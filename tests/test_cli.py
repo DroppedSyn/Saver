@@ -90,7 +90,7 @@ def test_backup_list_show(env, capsys) -> None:
     assert code == 0 and "defaultES2File.txt" in out and "Money: 2,736.99 mk" in out
     d = json.loads(run(capsys, "show", bid, "--json")[1])
     assert d["id"] == bid and d["archive_exists"] is True
-    assert run(capsys, "show", "20990101T000000Z-000000")[0] == 1
+    assert run(capsys, "show", "00000000-0000-4000-8000-ffffffffffff")[0] == 1
 
 
 def test_duplicate_refused(env, capsys) -> None:
@@ -206,3 +206,11 @@ def test_unexpected_error_exit_2(env, capsys, monkeypatch) -> None:
     monkeypatch.setattr("saver.core.engine.SaverService.backups", lambda *a, **k: 1 / 0)
     code, _, err = run(capsys, "list")
     assert code == 2 and "Unexpected error" in err
+
+
+def test_id_prefix(env, capsys) -> None:
+    bid = _backup(capsys)
+    code, out, _ = run(capsys, "show", bid[:8])
+    assert code == 0 and bid in out
+    code, _, err = run(capsys, "star", "ab")
+    assert code == 1 and "at least 4" in err

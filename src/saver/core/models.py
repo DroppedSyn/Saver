@@ -2,15 +2,16 @@
 
 import hashlib
 import re
-import secrets
+import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from saver.core.clock import Clock
-
-BACKUP_ID_RE = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{6}$")
+# Backup ids are random UUID4s (lowercase, hyphenated).
+BACKUP_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+# Ids written by Saver 0.2.0 before the switch to UUID4 (still accepted when loading).
+LEGACY_BACKUP_ID_RE = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{6}$")
 
 
 class BackupKind(StrEnum):
@@ -211,11 +212,15 @@ def content_hash(files: Iterable[FileEntry]) -> str:
     return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def new_backup_id(clock: Clock, existing: Iterable[str] = ()) -> str:
-    """A fresh backup id like 20261031T193000Z-a1b2c3, unique among existing."""
+def is_valid_backup_id(bid: str) -> bool:
+    """True for a UUID4 id, or a legacy timestamp id from Saver 0.2.0."""
+    return bool(BACKUP_ID_RE.match(bid) or LEGACY_BACKUP_ID_RE.match(bid))
+
+
+def new_backup_id(existing: Iterable[str] = ()) -> str:
+    """A fresh random UUID4 backup id, unique among existing."""
     taken = set(existing)
-    stamp = f"{clock.now():%Y%m%dT%H%M%SZ}"
     while True:
-        bid = f"{stamp}-{secrets.token_hex(3)}"
+        bid = str(uuid.uuid4())
         if bid not in taken:
             return bid
