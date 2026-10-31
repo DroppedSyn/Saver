@@ -1697,3 +1697,6 @@ checkbox) → pre-restore row appears → delete.
 - 2026-10-31 · P00 · `pyproject.toml` deviation: added `[tool.ruff.format] exclude = ["*.md"]`. ruff 0.17
   formats Python code blocks inside Markdown, so `ruff format .` (run after every task, §0.2) rewrote the
   code samples in `plan.md`. Lint rules are unchanged.
+- 2026-10-31 · P01 · `FileEntry`, `Retention` and `Event` also carry an `extra` dict (not only
+  `BackupRecord` and the ledger top level), so unknown keys at every level survive a round trip. Additive;
+  the serialized shape is unchanged when `extra` is empty.
