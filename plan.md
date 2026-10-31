@@ -1575,9 +1575,9 @@ folder. This is the first time Saver writes to the user's data.)
 - [x] **T11.1** `ui/app.py` real bootstrap (§15.1), incl. the lock-held and ledger-error dialogs.
 - [x] **T11.2** `workers.py` (§15.8).
 - [x] **T11.3** `formatting.py` + tests.
-- [ ] **T11.4** `main_window.py` layout (§15.2): toolbar (Restore/Delete/Star present but wired in P12,
+- [x] **T11.4** `main_window.py` layout (§15.2): toolbar (Restore/Delete/Star present but wired in P12,
   disabled with the tooltip "coming in next phase"), splitters, status bar, `QSettings` persistence.
-- [ ] **T11.5** `game_list.py`, `backup_table.py` (incl. the filter proxy and the star column display;
+- [x] **T11.5** `game_list.py`, `backup_table.py` (incl. the filter proxy and the star column display;
   clicking the star toggles via the service), `details_pane.py` (label/notes editing).
 - [ ] **T11.6** `banner.py` + the startup notices / retention / module-error banners.
 - [ ] **T11.7** `dialogs/backup_dialog.py` (§15.3) incl. the duplicate prompt and the "Keep forever" box.

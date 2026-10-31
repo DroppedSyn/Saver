@@ -1,0 +1,597 @@
+"""Main window (§15.2)."""
+
+import logging
+from typing import Any
+
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QSettings, Qt
+from PySide6.QtGui import QAction, QCloseEvent, QIcon, QKeySequence
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QButtonGroup,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QListView,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QSplitter,
+    QStyle,
+    QTableView,
+    QToolBar,
+    QVBoxLayout,
+    QWidget,
+)
+
+from saver.core import paths
+from saver.core.engine import BackupResult, LocationStatus, SaverService
+from saver.core.errors import SaverError
+from saver.core.models import BackupRecord
+from saver.ui.backup_table import (
+    C_CREATED,
+    C_LABEL,
+    C_STAR,
+    FILTER_ALL,
+    FILTER_MARKED,
+    FILTER_STARRED,
+    BackupFilterProxy,
+    BackupTableModel,
+)
+from saver.ui.banner import BannerArea
+from saver.ui.details_pane import DetailsPane
+from saver.ui.dialogs.backup_dialog import BackupDialog
+from saver.ui.formatting import human_size, local_time, short_time
+from saver.ui.game_list import ERROR, FOUND, NOT_FOUND, GameListModel, GameRow
+from saver.ui.workers import run_in_background
+
+log = logging.getLogger("saver.ui")
+NEXT_PHASE = "Coming in the next phase"
+
+
+def theme_icon(name: str, fallback: QStyle.StandardPixmap, widget: QWidget) -> QIcon:
+    """Theme icon with a QStyle fallback."""
+    return QIcon.fromTheme(name, widget.style().standardIcon(fallback))
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, service: SaverService) -> None:
+        super().__init__()
+        self.service = service
+        self._busy = 0
+        self._current: GameRow | None = None
+        self._columns_sized = False
+        self._location: LocationStatus | None = None
+        self.setWindowTitle("Saver")
+        self.setMinimumSize(900, 560)
+        self._build_actions()
+        self._build_ui()
+        self._settings = QSettings(str(paths.ui_state_path()), QSettings.Format.IniFormat)
+        self._restore_state()
+        self._show_startup_notices()
+        self.refresh()
+
+    # ---- construction ------------------------------------------------------------------------
+
+    def _build_actions(self) -> None:
+        sp = QStyle.StandardPixmap
+        tb = QToolBar("Main")
+        tb.setObjectName("main_toolbar")
+        tb.setMovable(False)
+        tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.addToolBar(tb)
+
+        def act(text: str, icon: str, fb: QStyle.StandardPixmap, shortcut: str | None) -> QAction:
+            a = QAction(theme_icon(icon, fb, self), text, self)
+            if shortcut:
+                a.setShortcut(QKeySequence(shortcut))
+            tb.addAction(a)
+            return a
+
+        self.act_backup = act("Back up now", "document-save", sp.SP_DialogSaveButton, "Ctrl+B")
+        self.act_restore = act("Restore…", "document-revert", sp.SP_BrowserReload, "Ctrl+R")
+        self.act_star = act("Star", "starred-symbolic", sp.SP_DialogYesButton, None)
+        self.act_delete = act("Delete…", "edit-delete", sp.SP_TrashIcon, "Del")
+        tb.addSeparator()
+        self.act_refresh = act("Refresh", "view-refresh", sp.SP_BrowserReload, "F5")
+        self.act_settings = act("Settings", "configure", sp.SP_FileDialogDetailedView, "Ctrl+,")
+        self.act_backup.triggered.connect(self.on_backup)
+        self.act_refresh.triggered.connect(self.refresh)
+        for a in (self.act_restore, self.act_star, self.act_delete, self.act_settings):
+            a.setEnabled(False)
+            a.setToolTip(f"{a.text().rstrip('…')}: {NEXT_PHASE.lower()}")
+        self.act_backup.setToolTip("Back up the selected game's current save (Ctrl+B)")
+        self.act_refresh.setToolTip("Re-scan save folders and backups (F5)")
+
+    def _build_ui(self) -> None:
+        central = QWidget()
+        root = QVBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        self.banners = BannerArea()
+        root.addWidget(self.banners)
+
+        self.split = QSplitter(Qt.Orientation.Horizontal)
+        self.split.setObjectName("main_split")
+        root.addWidget(self.split, 1)
+
+        left = QWidget()
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(6, 6, 0, 6)
+        ll.addWidget(QLabel("<b>Games</b>"))
+        self.games = QListView()
+        self.game_model = GameListModel()
+        self.games.setModel(self.game_model)
+        self.games.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.games.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.games.setSpacing(2)
+        self.games.selectionModel().currentChanged.connect(self._on_game_changed)
+        ll.addWidget(self.games)
+        self.split.addWidget(left)
+
+        right = QWidget()
+        rl = QVBoxLayout(right)
+        rl.setContentsMargins(6, 6, 6, 6)
+        self.header_title = QLabel()
+        self.header_title.setTextFormat(Qt.TextFormat.RichText)
+        rl.addWidget(self.header_title)
+        path_row = QHBoxLayout()
+        self.header_path = QLabel()
+        self.header_path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.header_path.setWordWrap(True)
+        path_row.addWidget(self.header_path, 1)
+        self.open_folder = QPushButton(
+            theme_icon("folder-open", QStyle.StandardPixmap.SP_DirOpenIcon, self), "Open folder"
+        )
+        self.open_folder.clicked.connect(self._open_save_folder)
+        path_row.addWidget(self.open_folder)
+        rl.addLayout(path_row)
+        self.header_stats = QLabel()
+        rl.addWidget(self.header_stats)
+        self.header_warn = QLabel()
+        self.header_warn.setWordWrap(True)
+        self.header_warn.setStyleSheet("color: #f67400;")
+        rl.addWidget(self.header_warn)
+
+        filt = QHBoxLayout()
+        filt.addWidget(QLabel("Show:"))
+        self.filter_group = QButtonGroup(self)
+        self.filter_buttons: dict[str, QPushButton] = {}
+        for mode, caption in (
+            (FILTER_ALL, "All"),
+            (FILTER_STARRED, "★ Starred"),
+            (FILTER_MARKED, "Marked"),
+        ):
+            b = QPushButton(caption)
+            b.setCheckable(True)
+            b.setFlat(True)
+            self.filter_group.addButton(b)
+            self.filter_buttons[mode] = b
+            b.clicked.connect(lambda _=False, m=mode: self.set_filter(m))
+            filt.addWidget(b)
+        self.filter_buttons[FILTER_ALL].setChecked(True)
+        filt.addStretch(1)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search labels and notes…")
+        self.search.setClearButtonEnabled(True)
+        self.search.setMaximumWidth(280)
+        filt.addWidget(self.search)
+        rl.addLayout(filt)
+
+        self.vsplit = QSplitter(Qt.Orientation.Vertical)
+        self.vsplit.setObjectName("detail_split")
+        self.model = BackupTableModel()
+        self.proxy = BackupFilterProxy()
+        self.proxy.setSourceModel(self.model)
+        self.table = QTableView()
+        self.table.setModel(self.proxy)
+        self.table.setSortingEnabled(True)
+        self.table.sortByColumn(C_CREATED, Qt.SortOrder.DescendingOrder)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setWordWrap(False)
+        hh = self.table.horizontalHeader()
+        hh.setHighlightSections(False)
+        hh.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        hh.setStretchLastSection(False)
+        hh.setSectionResizeMode(C_LABEL, QHeaderView.ResizeMode.Stretch)
+        hh.setSectionResizeMode(C_STAR, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.clicked.connect(self._on_table_clicked)
+        self.table.selectionModel().selectionChanged.connect(self._on_selection_changed)
+        self.search.textChanged.connect(self.proxy.set_text)
+        self.vsplit.addWidget(self.table)
+        self.details = DetailsPane()
+        self.details.edited.connect(self._on_details_edited)
+        self.vsplit.addWidget(self.details)
+        self.vsplit.setStretchFactor(0, 3)
+        self.vsplit.setStretchFactor(1, 2)
+        rl.addWidget(self.vsplit, 1)
+        self.split.addWidget(right)
+        self.split.setStretchFactor(0, 0)
+        self.split.setStretchFactor(1, 1)
+        self.split.setSizes([220, 900])
+        self.setCentralWidget(central)
+
+        self.status_label = QLabel()
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 0)
+        self.progress.setMaximumWidth(160)
+        self.progress.setVisible(False)
+        self.statusBar().addWidget(self.status_label, 1)
+        self.statusBar().addPermanentWidget(self.progress)
+
+    # ---- state persistence -------------------------------------------------------------------
+
+    def _restore_state(self) -> None:
+        s = self._settings
+        geo = s.value("window/geometry")
+        if geo is not None:
+            self.restoreGeometry(geo)
+        else:
+            self.resize(1280, 780)
+        for key, splitter in (
+            ("window/main_split", self.split),
+            ("window/detail_split", self.vsplit),
+        ):
+            st = s.value(key)
+            if st is not None:
+                splitter.restoreState(st)
+        hs = s.value("table/header")
+        self._columns_sized = hs is not None and self.table.horizontalHeader().restoreState(hs)
+        self._wanted_game = s.value("selection/game", "", type=str)
+
+    def save_state(self) -> None:
+        """Persist geometry, splitters, columns and the selected game."""
+        s = self._settings
+        s.setValue("window/geometry", self.saveGeometry())
+        s.setValue("window/main_split", self.split.saveState())
+        s.setValue("window/detail_split", self.vsplit.saveState())
+        s.setValue("table/header", self.table.horizontalHeader().saveState())
+        if self._current is not None:
+            s.setValue("selection/game", self._current.key)
+        s.sync()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        self.details.setFocus()  # flush a pending notes edit (focus-out)
+        self.save_state()
+        super().closeEvent(event)
+
+    # ---- busy / messages ---------------------------------------------------------------------
+
+    @property
+    def busy(self) -> bool:
+        """True while a background operation runs."""
+        return self._busy > 0
+
+    def begin_busy(self, text: str) -> None:
+        """Disable mutating actions and show progress."""
+        self._busy += 1
+        self.status_label.setText(text)
+        self.progress.setVisible(True)
+        self._update_actions()
+
+    def end_busy(self) -> None:
+        """Re-enable actions."""
+        self._busy = max(0, self._busy - 1)
+        if not self._busy:
+            self.progress.setVisible(False)
+        self._update_actions()
+
+    def set_status(self, text: str) -> None:
+        """Status bar message."""
+        self.status_label.setText(text)
+
+    def show_error(self, exc: BaseException) -> None:
+        """Show a SaverError (message + hint) or log an unexpected exception."""
+        if isinstance(exc, SaverError):
+            self.set_status(exc.message)
+            self.message("warning", "Saver", exc.full_text())
+        else:
+            log.error("unexpected error", exc_info=exc)
+            self.set_status("Unexpected error")
+            self.message(
+                "critical", "Saver", f"Unexpected error, see {paths.logs_root() / 'saver.log'}"
+            )
+
+    def message(self, kind: str, title: str, text: str) -> None:
+        """QMessageBox wrapper (tests replace this)."""
+        {
+            "info": QMessageBox.information,
+            "warning": QMessageBox.warning,
+            "critical": QMessageBox.critical,
+        }[kind](self, title, text)
+
+    def ask(self, title: str, text: str) -> bool:
+        """Yes/No question (tests replace this)."""
+        return (
+            QMessageBox.question(self, title, text, defaultButton=QMessageBox.StandardButton.No)
+            == QMessageBox.StandardButton.Yes
+        )
+
+    # ---- refresh -----------------------------------------------------------------------------
+
+    def refresh(self) -> None:
+        """Re-read modules, locations and backups (cheap; runs on the UI thread)."""
+        svc = self.service
+        rows: list[GameRow] = []
+        for m in svc.modules():
+            try:
+                locs = svc.locations(m.id)
+            except SaverError as e:
+                locs = []
+                svc.module_runtime_errors[m.id] = e.message
+            if locs:
+                for loc in locs:
+                    rows.append(
+                        GameRow(
+                            m.id,
+                            loc.location_id,
+                            m.display_name,
+                            loc.display_name,
+                            FOUND if loc.exists else NOT_FOUND,
+                            loc.backup_count,
+                            loc.path,
+                        )
+                    )
+            else:
+                err = svc.module_runtime_errors.get(m.id, "")
+                rows.append(
+                    GameRow(
+                        m.id, None, m.display_name, "", ERROR if err else NOT_FOUND, 0, error=err
+                    )
+                )
+        keep = self._current.key if self._current else self._wanted_game
+        self.game_model.set_rows(rows)
+        row = self.game_model.row_for_key(keep) if keep else -1
+        if row < 0 and rows:
+            row = next((i for i, r in enumerate(rows) if r.status == FOUND), 0)
+        if row >= 0:
+            self.games.setCurrentIndex(self.game_model.index(row))
+        else:
+            self._set_current(None)
+        self._refresh_banners()
+
+    def _on_game_changed(self, current: QModelIndex, _previous: QModelIndex) -> None:
+        self._set_current(self.game_model.rows[current.row()] if current.isValid() else None)
+
+    def _set_current(self, row: GameRow | None) -> None:
+        self._current = row
+        self._location = None
+        if row is not None and row.location_id is not None:
+            for loc in self.service.locations(row.module_id):
+                if loc.location_id == row.location_id:
+                    self._location = loc
+        self._refresh_header()
+        self._refresh_table()
+
+    def _refresh_header(self) -> None:
+        row, loc = self._current, self._location
+        if row is None:
+            self.header_title.setText("<b>No game modules loaded</b>")
+            for w in (self.header_path, self.header_stats, self.header_warn):
+                w.setText("")
+            self.open_folder.setEnabled(False)
+            return
+        if loc is None:
+            self.header_title.setText(f"<b>{row.display_name}</b> · save folder not found")
+            self.header_path.setText(row.error or "Set a save-folder override in Settings → Steam.")
+            self.header_stats.setText("")
+            self.header_warn.setText("")
+            self.open_folder.setEnabled(False)
+            return
+        self.header_title.setText(f"<b>{row.display_name}</b> · {loc.display_name}")
+        self.header_path.setText(str(loc.path))
+        self.open_folder.setEnabled(loc.exists)
+        if loc.exists:
+            stats = f"{len(loc.files)} files · {human_size(loc.total_size)}"
+            if loc.newest_mtime:
+                stats += f" · last saved by game {short_time(loc.newest_mtime)}"
+            self.header_stats.setText(stats)
+        else:
+            self.header_stats.setText("The save folder does not exist yet.")
+        warns = [f"⚠ {w}" for w in loc.warnings]
+        warns += [f"⚠ Required file missing: {m}" for m in loc.missing_required]
+        if loc.game_running:
+            warns.insert(0, f"⚠ {row.display_name} is running")
+        self.header_warn.setText("\n".join(warns))
+        self.header_warn.setVisible(bool(warns))
+
+    def _refresh_table(self, select_id: str | None = None) -> None:
+        row = self._current
+        sel = select_id or (self.details.record.id if self.details.record else None)
+        if row is None or row.location_id is None:
+            recs: list[BackupRecord] = []
+            if row is not None:
+                recs = self.service.backups(row.module_id)
+        else:
+            recs = self.service.backups(row.module_id, row.location_id)
+        missing = {r.id for r in recs if not self.service.archive_exists(r)}
+        self.model.set_records(recs, missing)
+        if recs and not self._columns_sized:
+            self._columns_sized = True
+            for col in range(self.model.columnCount()):
+                if col != C_LABEL:
+                    self.table.resizeColumnToContents(col)
+        if sel:
+            self.select_backup(sel)
+        if not self.table.selectionModel().hasSelection():
+            self.details.set_record(None)
+        self._update_actions()
+
+    def _refresh_banners(self) -> None:
+        rs = self.service.retention_status()
+        if rs.marked:
+            self.banners.set("retention", "warn", SaverService.retention_message(rs))
+        else:
+            self.banners.remove("retention")
+
+    def _show_startup_notices(self) -> None:
+        for i, n in enumerate(self.service.startup_notices):
+            if n.action == "retention":
+                continue  # shown live by _refresh_banners
+            actions = []
+            if n.details:
+                actions.append(
+                    ("Details", lambda n=n: self.message("info", n.text, "\n".join(n.details)))
+                )
+            self.banners.set(f"startup-{i}-{n.action}", n.level, n.text, actions)
+
+    def _update_actions(self) -> None:
+        can_backup = (
+            not self.busy
+            and self._location is not None
+            and self._location.exists
+            and bool(self._location.files)
+        )
+        self.act_backup.setEnabled(can_backup)
+        self.act_refresh.setEnabled(not self.busy)
+
+    # ---- selection ---------------------------------------------------------------------------
+
+    def selected_records(self) -> list[BackupRecord]:
+        """Selected backups (in view order)."""
+        rows = sorted({i.row() for i in self.table.selectionModel().selectedRows()})
+        return [
+            self.model.record(self.proxy.mapToSource(self.proxy.index(r, 0)).row()) for r in rows
+        ]
+
+    def select_backup(self, backup_id: str) -> None:
+        """Select and show a backup by id, if visible."""
+        src = self.model.row_of(backup_id)
+        if src < 0:
+            return
+        idx = self.proxy.mapFromSource(self.model.index(src, 0))
+        if not idx.isValid():
+            return
+        self.table.selectionModel().setCurrentIndex(
+            idx,
+            QItemSelectionModel.SelectionFlag.ClearAndSelect
+            | QItemSelectionModel.SelectionFlag.Rows,
+        )
+        self.table.scrollTo(idx)
+
+    def _on_selection_changed(self, *_: Any) -> None:
+        recs = self.selected_records()
+        r = recs[0] if len(recs) == 1 else None
+        self.details.set_record(r, missing=bool(r and r.id in self.model.missing))
+
+    def set_filter(self, mode: str) -> None:
+        """All / starred / marked."""
+        self.filter_buttons[mode].setChecked(True)
+        self.proxy.set_mode(mode)
+
+    # ---- actions -----------------------------------------------------------------------------
+
+    def _open_save_folder(self) -> None:
+        if self._location is not None and self._location.exists:
+            self.service.platform.open_folder(self._location.path)
+
+    def _on_table_clicked(self, index: QModelIndex) -> None:
+        if index.column() != C_STAR or self.busy:
+            return
+        rec = self.model.record(self.proxy.mapToSource(index).row())
+        self.toggle_star(rec)
+
+    def toggle_star(self, rec: BackupRecord) -> None:
+        """Star/unstar in the background, then refresh."""
+        new = not rec.starred
+        run_in_background(
+            self,
+            self.service.set_starred,
+            rec.id,
+            new,
+            on_done=lambda r: self._after_change(r.id, "Starred" if new else "Unstarred"),
+            busy_text="Starring…" if new else "Unstarring…",
+        )
+
+    def _after_change(self, backup_id: str | None, status: str) -> None:
+        self.set_status(status)
+        self._refresh_counts()
+        self._refresh_table(select_id=backup_id)
+        self._refresh_banners()
+
+    def _refresh_counts(self) -> None:
+        for i, row in enumerate(self.game_model.rows):
+            if row.location_id is not None:
+                row.backup_count = len(self.service.backups(row.module_id, row.location_id))
+                idx = self.game_model.index(i)
+                self.game_model.dataChanged.emit(idx, idx)
+
+    def _on_details_edited(self, backup_id: str, label: str, notes: str) -> None:
+        try:
+            self.service.update_backup(backup_id, label=label, notes=notes)
+        except SaverError as e:
+            self.show_error(e)
+            return
+        self.set_status("Saved label and notes")
+        src = self.model.row_of(backup_id)
+        if src >= 0:
+            self.model.dataChanged.emit(
+                self.model.index(src, 0), self.model.index(src, self.model.columnCount() - 1)
+            )
+
+    def on_backup(self) -> None:
+        """Back up now: dialog → duplicate check → backup (§15.3)."""
+        if self.busy or self._current is None or self._location is None:
+            return
+        row, loc = self._current, self._location
+        dlg = self.make_backup_dialog(row.display_name, loc)
+        if dlg.exec() != BackupDialog.DialogCode.Accepted:
+            return
+        label, notes, star = dlg.values()
+        self.start_backup(row.module_id, loc.location_id, label, notes, star)
+
+    def make_backup_dialog(self, game_name: str, loc: LocationStatus) -> BackupDialog:
+        """Create the backup dialog (tests replace this)."""
+        return BackupDialog(game_name, loc, self)
+
+    def start_backup(
+        self, module_id: str, location_id: str, label: str, notes: str, star: bool
+    ) -> None:
+        """Duplicate check, optional prompt, then create the backup — all off the UI thread."""
+
+        def after_check(dup: BackupRecord | None) -> None:
+            if dup is not None:
+                what = local_time(dup.created_at) + (f" ({dup.label})" if dup.label else "")
+                if not self.ask(
+                    "Identical backup exists",
+                    f"This save is identical to the backup from {what}. "
+                    "Create another copy anyway?",
+                ):
+                    self.set_status("Backup cancelled (identical to an existing backup)")
+                    return
+            run_in_background(
+                self,
+                self.service.create_backup,
+                module_id,
+                location_id,
+                label=label,
+                notes=notes,
+                star=star,
+                allow_duplicate=True,
+                on_done=after_backup,
+                busy_text="Backing up…",
+            )
+
+        def after_backup(res: BackupResult) -> None:
+            r = res.record
+            self.set_status(f"Backed up ({human_size(r.archive_size)})")
+            self._set_current(self._current)
+            self._refresh_counts()
+            self._refresh_table(select_id=r.id)
+            self._refresh_banners()
+            if res.warnings:
+                self.message("info", "Backup created", "\n\n".join(res.warnings))
+
+        run_in_background(
+            self,
+            self.service.check_duplicate,
+            module_id,
+            location_id,
+            on_done=after_check,
+            busy_text="Checking for an identical backup…",
+        )
