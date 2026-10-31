@@ -2,6 +2,7 @@
 
 import logging
 import os
+import secrets
 import socket
 import threading
 import time
@@ -13,18 +14,21 @@ from types import TracebackType
 
 import saver
 from saver.core import paths
-from saver.core.clock import Clock, SystemClock, iso, iso_from_timestamp
+from saver.core.clock import Clock, SystemClock, iso, iso_from_timestamp, parse_iso
 from saver.core.errors import (
     DuplicateBackupError,
+    GameRunningError,
+    IntegrityError,
     LocationNotFoundError,
     MissingRequiredFilesError,
     ModuleNotLoadedError,
+    RestoreError,
     SaveChangingError,
     SaverError,
     StarredBackupError,
     StorageError,
 )
-from saver.core.fsutil import copy_with_hash, rmtree_quiet, sha256_file, unlink
+from saver.core.fsutil import copy_with_hash, replace, rmtree_quiet, sha256_file, unlink
 from saver.core.ledger import Ledger
 from saver.core.lock import InstanceLock
 from saver.core.logging_setup import setup_logging
@@ -41,7 +45,7 @@ from saver.core.module_loader import LoadReport, load_modules, unload_all
 from saver.core.resolve import STAGING_PREFIX, ResolvedFile, missing_required, resolve_files
 from saver.core.retention import RetentionDecision
 from saver.core.settings import Settings
-from saver.core.storage import SnapshotFile, verify_archive, write_archive
+from saver.core.storage import SnapshotFile, extract_members, verify_archive, write_archive
 from saver.module_api import GameModule, MetaField, SaveLocation
 from saver.platform import get_platform
 from saver.platform.base import Platform
@@ -126,6 +130,36 @@ class RetentionStatus:
     earliest_delete_after: str | None
     keep: int
     grace_days: int
+
+
+@dataclass(slots=True)
+class RestorePlanFile:
+    path: str
+    size: int
+    role: str
+    restore_default: bool
+    exists_in_target: bool
+    differs: bool | None
+
+
+@dataclass(slots=True)
+class RestorePlan:
+    backup: BackupRecord
+    target: Path | None
+    target_exists: bool
+    target_has_files: bool
+    files: list[RestorePlanFile]
+    game_running: bool
+    can_restore: bool
+    blockers: list[str]
+    warnings: list[str]
+
+
+@dataclass(slots=True)
+class RestoreResult:
+    restored: list[str]
+    pre_restore_id: str | None
+    warnings: list[str] = field(default_factory=list)
 
 
 # ---- host context ----------------------------------------------------------------------------
@@ -683,6 +717,172 @@ class SaverService:
             rec.archive_size,
         )
         return BackupResult(rec, warnings)
+
+    # ---- restore -----------------------------------------------------------------------------
+
+    def restore_plan(self, backup_id: str) -> RestorePlan:
+        """What a restore of this backup would do, and whether it is allowed (§11.4)."""
+        rec = self.ledger.get(backup_id)
+        blockers: list[str] = []
+        warnings: list[str] = []
+        target: Path | None = None
+        module = self._report.modules.get(rec.module_id)
+        running = False
+        if module is None:
+            blockers.append(f"Module {rec.module_id} is not loaded")
+        else:
+            mod = module.module
+            for loc in self._locate(mod):
+                if loc.location_id == rec.location_id:
+                    target = Path(loc.path)
+                    break
+            if target is None:
+                blockers.append("Save location not found; set a path override in Settings → Steam")
+            running = self.is_game_running(rec.module_id)
+            if running:
+                blockers.append(f"Close {mod.display_name} before restoring")
+        if not self.archive_exists(rec):
+            blockers.append("The backup archive is missing")
+        target_exists = target is not None and target.is_dir()
+        target_has_files = False
+        files: list[RestorePlanFile] = []
+        if target is not None and module is not None:
+            if str(target) != rec.location_path:
+                warnings.append(
+                    f"The save folder moved since this backup was made: "
+                    f"{rec.location_path} → {target}"
+                )
+            if target_exists:
+                target_has_files = bool(resolve_files(module.module, target)[0])
+            for fe in rec.files:
+                dst = target / fe.path
+                exists = dst.is_file()
+                differs = (sha256_file(dst)[0] != fe.sha256) if exists else None
+                files.append(
+                    RestorePlanFile(fe.path, fe.size, fe.role, fe.restore_default, exists, differs)
+                )
+            try:
+                warnings += list(module.module.restore_notices(target, self._ctx(rec.module_id)))
+            except Exception as e:
+                warnings.append(f"restore_notices() failed: {type(e).__name__}: {e}")
+        else:
+            files = [
+                RestorePlanFile(fe.path, fe.size, fe.role, fe.restore_default, False, None)
+                for fe in rec.files
+            ]
+        return RestorePlan(
+            backup=rec,
+            target=target,
+            target_exists=target_exists,
+            target_has_files=target_has_files,
+            files=files,
+            game_running=running,
+            can_restore=not blockers,
+            blockers=blockers,
+            warnings=warnings,
+        )
+
+    def restore(self, backup_id: str, files: list[str], *, backup_current: bool) -> RestoreResult:
+        """Restore selected files from a backup into the current save folder (§11.5)."""
+        with self._mutating():
+            result = self._restore_locked(backup_id, files, backup_current=backup_current)
+        if result.pre_restore_id:
+            self.apply_retention()
+        return result
+
+    def _restore_locked(
+        self, backup_id: str, files: list[str], *, backup_current: bool
+    ) -> RestoreResult:
+        plan = self.restore_plan(backup_id)
+        rec = plan.backup
+        if not plan.can_restore:
+            text = "; ".join(plan.blockers)
+            if rec.module_id not in self._report.modules:
+                raise ModuleNotLoadedError(text)
+            if plan.game_running:
+                raise GameRunningError(text, hint="Quit the game completely, then try again.")
+            if plan.target is None:
+                raise LocationNotFoundError(text, hint=NOT_FOUND_HINT)
+            raise IntegrityError(text)
+        assert plan.target is not None
+        target = plan.target
+        known = {f.path: f for f in rec.files}
+        if not files:
+            raise SaverError("No files selected to restore")
+        unknown = sorted(set(files) - set(known))
+        if unknown:
+            raise SaverError(f"Not in this backup: {', '.join(unknown)}")
+        selected = sorted(set(files))
+        archive = self.archive_path(rec)
+        log.info("restore %s started (%d files) into %s", backup_id, len(selected), target)
+        started = time.monotonic()
+        verify_archive(archive, rec.files)
+
+        pre_id: str | None = None
+        if backup_current and plan.target_has_files:
+            short = rec.label or rec.created_at
+            try:
+                pre = self._create_backup_locked(
+                    rec.module_id,
+                    rec.location_id,
+                    label=f"Auto: before restoring {short}"[:LABEL_MAX],
+                    notes="",
+                    star=False,
+                    kind=BackupKind.PRE_RESTORE,
+                    pre_restore_for=backup_id,
+                    allow_duplicate=True,
+                )
+            except Exception as e:
+                log.error("pre-restore backup failed: %r", e)
+                raise RestoreError(
+                    "Could not back up the current save, so nothing was restored",
+                    hint=f"Reason: {e}",
+                ) from e
+            pre_id = pre.record.id
+
+        target.mkdir(parents=True, exist_ok=True)
+        staging = target / f"{STAGING_PREFIX}{secrets.token_hex(4)}"
+        replaced: list[str] = []
+        try:
+            extracted = extract_members(archive, selected, staging, known)
+            for rel in selected:
+                dst = target / rel
+                try:
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    replace(extracted[rel], dst)
+                    replaced.append(rel)
+                    mtime = parse_iso(known[rel].mtime).timestamp()
+                    os.utime(dst, (mtime, mtime))
+                    dst.chmod(0o644)
+                except Exception as e:
+                    hint = (
+                        f"Your previous save is in backup {pre_id}"
+                        if pre_id
+                        else "No backup of the previous save was made."
+                    )
+                    raise RestoreError(
+                        f"Restore stopped after {len(replaced)} files: {e}",
+                        replaced=replaced,
+                        pre_restore_id=pre_id,
+                        hint=hint,
+                    ) from e
+        finally:
+            rmtree_quiet(staging)
+            if replaced:
+                self._event(
+                    EventType.RESTORE,
+                    backup_id,
+                    {"files": replaced, "pre_restore_backup": pre_id, "target": str(target)},
+                )
+                self._save_ledger()
+        log.info(
+            "restore %s finished in %d ms: %d files, pre-restore %s",
+            backup_id,
+            int((time.monotonic() - started) * 1000),
+            len(replaced),
+            pre_id,
+        )
+        return RestoreResult(replaced, pre_id, list(plan.warnings))
 
     # ---- delete / edit / star ----------------------------------------------------------------
 
