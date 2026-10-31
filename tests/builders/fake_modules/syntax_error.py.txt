@@ -1,0 +1,5 @@
+# Copied to syntax_error.py by tests (kept as .txt so ruff doesn't try to parse it).
+from saver.module_api import GameModule
+
+class Broken(GameModule)
+    id = "broken"
