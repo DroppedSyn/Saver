@@ -1711,7 +1711,7 @@ the pre-refactor look; `MainWindow` is a thin composition.
 | P10 | ☑ | ☑ | B | ☑ 2026-10-31 |
 | P11 | ☑ | ☑ | C | ☑ 2026-11-01 |
 | P12 | ☑ | ☑ | D | ☑ 2026-11-01 |
-| P12b | ☐ | ☐ | D2 | ☐ ____ |
+| P12b | ☑ | ☑ | D2 | ☑ 2026-11-01 |
 | P13 | ☐ | ☐ | E | ☐ ____ |
 
 ---
@@ -1858,3 +1858,4 @@ the pre-refactor look; `MainWindow` is a thin composition.
   window and all four dialogs: dialogs pixel-identical; main window differs only in run-specific text
   (file mtimes, random backup id, ±1 digit of an archive size). One new-test segfault (painting on a
   temporary QImage) was a test bug, fixed.
+- 2026-11-01 · Gate D2 · Passed. Leftover from Gate D step D8 (fake `msc_copy` module) removed from /tmp; the stale `/tmp/mods` entry in the user's settings is left for the user to remove (agents don't edit `data/`). A missing extra module folder is skipped with a log warning, no error banner.
