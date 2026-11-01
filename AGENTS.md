@@ -74,8 +74,8 @@ modules/*.py  ──►  saver.module_api (+ saver.es2)   (loaded by file path a
 
 | Path | Role |
 |---|---|
-| `src/saver/module_api.py` | **The stable module surface** (`API_VERSION = 1`): `GameModule`, `FileSpec`, `SaveLocation`, `MetaField`, `HostContext` |
-| `src/saver/es2.py` | Tolerant reader for Unity *Easy Save 2* files (`iter_entries`, `read_scalars`, `find_entry`, `read_list_count`) |
+| `src/saver/module_api.py` | **The stable module surface** (`API_VERSION = 2`, loader accepts `SUPPORTED_API_VERSIONS = (1, 2)`): `GameModule`, `FileSpec`, `SaveLocation`, `MetaField`, `Tweak`, `HostContext` |
+| `src/saver/es2.py` | Tolerant reader for Unity *Easy Save 2* files (`iter_entries`, `read_scalars`, `find_entry`, `read_list_count`) plus one strict writer, `set_bool` (in place, same length, raises `ES2EditError`) |
 | `src/saver/core/engine.py` | `SaverService`: startup, queries, backup, restore, delete, star, edit, integrity, adopt, retention, settings, reload |
 | `src/saver/core/models.py` | `BackupRecord`, `FileEntry`, `Retention`, `Event`, enums, `content_hash`, `new_backup_id` (UUID4) |
 | `src/saver/core/ledger.py` | `ledger.json` load (with `.bak` recovery), atomic save, validation, migrations |
@@ -128,6 +128,12 @@ An archive is a zstd tar: `manifest.json` (the record minus retention/star/archi
 - **Crash-safety ordering:** backup writes the archive *before* the ledger; delete/purge saves the
   ledger *before* unlinking the archive. So a crash leaves at most an untracked archive, which
   `adopt_orphans()` (GUI "Import" banner / `saver check --adopt-orphans`) can re-import.
+- **Save tweaks** (`apply_tweaks`): module-defined on/off edits of the live save. Blocked while the
+  game runs → snapshot the save into `data/tmp/tweak-<token>/` → `module.apply_tweaks` edits that
+  copy → host checks no file vanished and `read_tweaks(copy)` shows the requested values → nothing
+  changed? return → `pre_tweak` backup of the live save (**failure aborts with nothing changed**) →
+  abort if the live save differs from the snapshot → copy each changed file into a staging dir inside
+  the target and `os.replace` it into place → `tweak` event. Restoring the *Before tweak* backup undoes it.
 - **"Current" marker** (`current_backup_id`): newest backup whose `restore_default=True` files hash
   equal to the live save (settings-type files are ignored).
 
@@ -242,7 +248,11 @@ Checklist:
       fields you can't read; never raise for a missing file.
 - [ ] `validate(save_dir, ctx)`: short warnings about the live folder (e.g. "Steam Cloud is enabled").
 - [ ] `restore_notices(save_dir, ctx)`: e.g. Steam Cloud advice, "quit the game completely".
-- [ ] Imports only `saver.module_api`, `saver.es2`, stdlib. Never write to `save_dir`.
+- [ ] Optional `tweaks` (`Tweak(tweak_id, label, description)`) with `read_tweaks` / `apply_tweaks`:
+      only for edits you understand exactly (e.g. one Easy Save 2 bool via `es2.set_bool`). Test that
+      the edit changes only what it should and that missing keys raise instead of guessing.
+- [ ] Imports only `saver.module_api`, `saver.es2`, stdlib. Never write to `save_dir` (except the
+      private copy `apply_tweaks` receives).
 
 ### 7.3 Test it
 

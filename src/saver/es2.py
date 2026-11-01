@@ -1,4 +1,7 @@
-"""Tolerant Easy Save 2 (ES2) reader (§13.4). Never raises on malformed input.
+"""Tolerant Easy Save 2 (ES2) reader (§13.4). Reading never raises on malformed input.
+
+`set_bool` is the one (strict) writer: it changes a bool value in place and raises ES2EditError
+rather than guess.
 
 file    := entry*
 entry   := 0x7E u8:key_len key i32le:payload_len payload
@@ -32,10 +35,15 @@ HASH_MESH = bytes.fromhex("dfe84890")
 Scalar = bool | int | float | str
 
 
+class ES2EditError(ValueError):
+    """An edit can't be made safely (key missing, not a bool, ...)."""
+
+
 @dataclass(slots=True)
 class ES2Entry:
     key: str
     payload: bytes
+    offset: int = -1  # where the payload starts in the file data
 
 
 def read_7bit_int(data: bytes, pos: int) -> tuple[int, int] | None:
@@ -71,7 +79,7 @@ def iter_entries(data: bytes) -> Iterator[ES2Entry]:
         if plen < 0 or start + plen > n:
             log.debug("ES2 bad payload length %d at offset %d", plen, pos)
             return
-        yield ES2Entry(key, data[start : start + plen])
+        yield ES2Entry(key, data[start : start + plen], start)
         pos = start + plen
 
 
@@ -126,3 +134,20 @@ def find_entry(data: bytes, key: str) -> ES2Entry | None:
         if e.key == key:
             found = e
     return found
+
+
+def set_bool(data: bytes, key: str, value: bool) -> bytes:
+    """Return data with every bool entry named key set to value (same length, nothing else moves).
+
+    Raises ES2EditError if the key is missing or any entry with that key isn't a plain bool.
+    """
+    hits = [e for e in iter_entries(data) if e.key == key]
+    if not hits:
+        raise ES2EditError(f"{key} is not in this save")
+    out = bytearray(data)
+    for e in hits:
+        p = e.payload
+        if len(p) != 7 or p[0] != SCALAR_MARK or p[1:5] != HASH_BOOL or p[6] != END_MARK:
+            raise ES2EditError(f"{key} is not a true/false value in this save")
+        out[e.offset + 5] = 1 if value else 0
+    return bytes(out)

@@ -9,7 +9,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from saver.module_api import API_VERSION, FileSpec, GameModule
+from saver.module_api import SUPPORTED_API_VERSIONS, FileSpec, GameModule, Tweak
 
 log = logging.getLogger("saver.modules")
 
@@ -37,8 +37,9 @@ def _validate_class(cls: type[GameModule]) -> str | None:
         v = getattr(cls, attr, None)
         if not isinstance(v, str) or not v.strip():
             return f"{cls.__name__}: {attr} must be a non-empty string"
-    if cls.api_version != API_VERSION:
-        return f"{cls.__name__}: api_version {cls.api_version!r} != supported {API_VERSION}"
+    if cls.api_version not in SUPPORTED_API_VERSIONS:
+        supported = ", ".join(map(str, SUPPORTED_API_VERSIONS))
+        return f"{cls.__name__}: api_version {cls.api_version!r} not supported ({supported})"
     inc = getattr(cls, "include", None)
     if not isinstance(inc, tuple) or not inc or not all(isinstance(s, FileSpec) for s in inc):
         return f"{cls.__name__}: include must be a non-empty tuple of FileSpec"
@@ -48,6 +49,17 @@ def _validate_class(cls: type[GameModule]) -> str | None:
     ex = cls.exclude
     if not isinstance(ex, tuple) or not all(isinstance(s, str) for s in ex):
         return f"{cls.__name__}: exclude must be a tuple of str"
+    tw = cls.tweaks
+    if not isinstance(tw, tuple) or not all(isinstance(t, Tweak) for t in tw):
+        return f"{cls.__name__}: tweaks must be a tuple of Tweak"
+    ids = [t.tweak_id for t in tw]
+    bad = [i for i in ids if not isinstance(i, str) or not ID_RE.match(i)]
+    if bad:
+        return f"{cls.__name__}: invalid tweak id {bad[0]!r} (must match [a-z0-9_-]{{1,40}})"
+    if len(set(ids)) != len(ids):
+        return f"{cls.__name__}: duplicate tweak ids"
+    if tw and cls.apply_tweaks is GameModule.apply_tweaks:
+        return f"{cls.__name__}: declares tweaks but doesn't implement apply_tweaks"
     return None
 
 

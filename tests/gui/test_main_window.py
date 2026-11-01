@@ -1,5 +1,6 @@
 import pytest
 
+import saver
 from saver.core.engine import Notice
 from saver.core.models import Retention, RetentionState
 from saver.ui.backup_table import (
@@ -266,7 +267,14 @@ def test_menu_bar_structure(make_window) -> None:
     def items(name):
         return [a.text().replace("&", "") for a in menus[name].actions() if not a.isSeparator()]
 
-    assert items("Backup") == ["Back up now", "Restore…", "Star / Unstar", "Edit label…", "Delete…"]
+    assert items("Backup") == [
+        "Back up now",
+        "Restore…",
+        "Star / Unstar",
+        "Edit label…",
+        "Save tweaks…",
+        "Delete…",
+    ]
     assert items("View") == ["All backups", "Starred only", "Marked for deletion", "Refresh"]
     assert items("File") == ["Settings…", "Open save folder", "Open data folder", "Quit"]
     shortcuts = {
@@ -326,7 +334,7 @@ def test_edit_label_action(qtbot, make_window, svc) -> None:
 def test_about(make_window) -> None:
     w = make_window()
     w.actions["about"].trigger()
-    assert w.messages[-1][1] == "About Saver" and "1.0.0" in w.messages[-1][2]
+    assert w.messages[-1][1] == "About Saver" and saver.__version__ in w.messages[-1][2]
 
 
 def test_backups_left_column(make_window, svc, env) -> None:

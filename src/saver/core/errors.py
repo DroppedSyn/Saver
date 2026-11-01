@@ -89,6 +89,10 @@ class StarredBackupError(SaverError):
     """Deleting a starred backup requires force."""
 
 
+class TweakError(SaverError):
+    """A save tweak couldn't be applied (the live save is unchanged)."""
+
+
 class RestoreError(SaverError):
     """A restore failed. Records what was already replaced and the pre-restore backup id."""
 

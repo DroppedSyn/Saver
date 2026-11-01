@@ -8,7 +8,8 @@ HOW TO USE
 
 RULES
   - Import only `saver.module_api` (and `saver.es2` for Easy Save 2 games) plus the standard library.
-  - Never write to the save folder. Saver only reads it, except when the user restores.
+  - Never write to the save folder. Saver only reads it, except when the user restores or applies a
+    tweak (and then Saver itself replaces the files; apply_tweaks() only edits a private copy).
   - extract_metadata() runs on a private snapshot copy and may raise; Saver catches and records it.
 """
 
@@ -75,3 +76,19 @@ class MyGame(GameModule):
     def restore_notices(self, save_dir: Path, ctx: HostContext) -> list[str]:
         """Optional: extra warnings in the restore dialog."""
         return ["Quit the game completely before restoring."]
+
+    # Optional: save tweaks, on/off edits the user can apply to the current save (shown as
+    # checkboxes under "Save tweaks…"). Saver backs up the save first, calls apply_tweaks() on a
+    # private copy, checks the result with read_tweaks(), then replaces the changed files.
+    # Declare them with:   tweaks = (Tweak("god_mode", "God mode", "What it does"),)
+    # (import Tweak from saver.module_api), then implement both methods:
+    #
+    # def read_tweaks(self, save_dir: Path, ctx: HostContext) -> dict[str, bool]:
+    #     data = (save_dir / "savegame.dat").read_bytes()
+    #     return {"god_mode": data[0] == 1}           # leave out tweaks you can't read
+    #
+    # def apply_tweaks(self, save_dir: Path, changes: dict[str, bool], ctx: HostContext) -> None:
+    #     p = save_dir / "savegame.dat"               # a private copy, never the live save
+    #     data = bytearray(p.read_bytes())
+    #     data[0] = 1 if changes["god_mode"] else 0
+    #     p.write_bytes(bytes(data))                  # raise if a change can't be made

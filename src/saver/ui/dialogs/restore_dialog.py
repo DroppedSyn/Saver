@@ -60,7 +60,10 @@ class RestoreDialog(QDialog):
 
         lay = QVBoxLayout(self)
         title = rec.label or "(no label)"
-        kind = "Pre-restore backup" if rec.kind == BackupKind.PRE_RESTORE else "Manual backup"
+        kind = {
+            BackupKind.PRE_RESTORE: "Pre-restore backup",
+            BackupKind.PRE_TWEAK: "Pre-tweak backup",
+        }.get(rec.kind, "Manual backup")
         head = QLabel(title)
         theme.style_font(head, scale=1.35, weight=QFont.Weight.Bold)
         lay.addWidget(head)

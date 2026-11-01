@@ -29,6 +29,7 @@ from saver.core.errors import (
     SaverError,
     StarredBackupError,
     StorageError,
+    TweakError,
 )
 from saver.core.fsutil import copy_with_hash, replace, rmtree_quiet, sha256_file, unlink
 from saver.core.ledger import Ledger, validate_record
@@ -177,6 +178,21 @@ class RestoreResult:
     restored: list[str]
     pre_restore_id: str | None
     warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class TweakState:
+    tweak_id: str
+    label: str
+    description: str
+    value: bool | None  # None: the module can't read it from this save
+
+
+@dataclass(slots=True)
+class TweakResult:
+    changed: dict[str, bool]  # tweaks that actually changed (empty: nothing to do)
+    files: list[str]  # save files that were replaced
+    pre_tweak_id: str | None  # the automatic backup made first
 
 
 # ---- host context ----------------------------------------------------------------------------
@@ -945,6 +961,157 @@ class SaverService:
             pre_id,
         )
         return RestoreResult(replaced, pre_id, list(plan.warnings))
+
+    # ---- save tweaks -------------------------------------------------------------------------
+
+    def tweaks(self, module_id: str, location_id: str = "default") -> list[TweakState]:
+        """The module's tweaks with their values in the live save ([] if it declares none)."""
+        module = self._module(module_id)
+        if not module.tweaks:
+            return []
+        loc = self._find_location(module, location_id)
+        values = self._read_tweaks(module, Path(loc.path))
+        return [
+            TweakState(t.tweak_id, t.label, t.description, values.get(t.tweak_id))
+            for t in module.tweaks
+        ]
+
+    def _read_tweaks(self, module: GameModule, save_dir: Path) -> dict[str, bool]:
+        try:
+            raw = module.read_tweaks(save_dir, self._ctx(module.id))
+        except Exception as e:
+            log.warning("module %s: read_tweaks failed: %r", module.id, e)
+            return {}
+        if not isinstance(raw, dict):
+            return {}
+        return {k: v for k, v in raw.items() if isinstance(k, str) and isinstance(v, bool)}
+
+    def apply_tweaks(
+        self, module_id: str, location_id: str, changes: dict[str, bool]
+    ) -> TweakResult:
+        """Change the live save through the module's tweaks, after an automatic backup.
+
+        The module edits a private copy; the host checks the result with read_tweaks, backs up
+        the live save, makes sure it didn't change meanwhile, then swaps in the changed files.
+        Any failure before the swap leaves the live save untouched.
+        """
+        with self._mutating():
+            result = self._apply_tweaks_locked(module_id, location_id, dict(changes))
+        if result.pre_tweak_id:
+            self.apply_retention()
+        return result
+
+    def _apply_tweaks_locked(
+        self, module_id: str, location_id: str, changes: dict[str, bool]
+    ) -> TweakResult:
+        module = self._module(module_id)
+        known = {t.tweak_id: t for t in module.tweaks}
+        unknown = sorted(set(changes) - set(known))
+        if unknown:
+            raise TweakError(f"{module.display_name} has no tweak {', '.join(unknown)}")
+        if not all(isinstance(v, bool) for v in changes.values()):
+            raise TweakError("Tweak values must be on or off")
+        if self.is_game_running(module_id):
+            raise GameRunningError(
+                f"Close {module.display_name} before changing the save",
+                hint="The game would overwrite the change when it saves. Quit it completely first.",
+            )
+        loc = self._find_location(module, location_id)
+        save_dir = Path(loc.path)
+        current = self._read_tweaks(module, save_dir)
+        wanted = {k: v for k, v in changes.items() if current.get(k) is not v}
+        if not wanted:
+            return TweakResult({}, [], None)
+        files, _ = resolve_files(module, save_dir)
+        missing = missing_required(module, files)
+        if missing:
+            raise MissingRequiredFilesError(missing, hint=f"Nothing was changed ({save_dir})")
+        summary = ", ".join(f"{known[k].label} → {'on' if v else 'off'}" for k, v in wanted.items())
+        unchanged = "Nothing was changed."
+        token = secrets.token_hex(4)
+        work = paths.tmp_root() / f"tweak-{token}"
+        try:
+            before = {f.rel: f.sha256 for f in self._snapshot(files, work)}
+            try:
+                module.apply_tweaks(work, dict(wanted), self._ctx(module_id))
+            except Exception as e:
+                log.warning("module %s: apply_tweaks failed: %r", module_id, e)
+                raise TweakError(f"Couldn't change the save: {e}", hint=unchanged) from e
+            after: dict[str, str] = {}
+            for rel in before:
+                if not (work / rel).is_file():
+                    raise TweakError(f"The tweak removed {rel}", hint=unchanged)
+                after[rel] = sha256_file(work / rel)[0]
+            got = self._read_tweaks(module, work)
+            bad = [known[k].label for k, v in wanted.items() if got.get(k) is not v]
+            if bad:
+                raise TweakError(f"The change didn't take effect: {', '.join(bad)}", hint=unchanged)
+            changed_files = sorted(rel for rel in before if after[rel] != before[rel])
+            if not changed_files:
+                return TweakResult({}, [], None)
+
+            log.info("tweak %s/%s started: %s", module_id, location_id, summary)
+            try:
+                pre = self._create_backup_locked(
+                    module_id,
+                    location_id,
+                    label=f"Auto: before tweak: {summary}"[:LABEL_MAX],
+                    notes="",
+                    star=False,
+                    kind=BackupKind.PRE_TWEAK,
+                    pre_restore_for=None,
+                    allow_duplicate=True,
+                )
+            except Exception as e:
+                log.error("pre-tweak backup failed: %r", e)
+                raise TweakError(
+                    "Could not back up the current save, so nothing was changed",
+                    hint=f"Reason: {e}",
+                ) from e
+            pre_id = pre.record.id
+            backed_up = {f.path: f.sha256 for f in pre.record.files}
+            if any(backed_up.get(rel) != before[rel] for rel in before):
+                raise TweakError(
+                    "The save changed while the tweak was being prepared",
+                    hint=f"{unchanged} Is the game saving? Try again once it has finished.",
+                )
+
+            staging = save_dir / f"{STAGING_PREFIX}{token}"
+            replaced: list[str] = []
+            try:
+                for rel in changed_files:
+                    dst = save_dir / rel
+                    tmp = staging / rel
+                    sha, _ = copy_with_hash(work / rel, tmp)
+                    if sha != after[rel]:
+                        raise TweakError(f"Copy of {rel} doesn't match the edited file")
+                    tmp.chmod(dst.stat().st_mode & 0o777)
+                    replace(tmp, dst)
+                    replaced.append(rel)
+            except Exception as e:
+                raise TweakError(
+                    f"Tweak stopped after {len(replaced)} of {len(changed_files)} files: {e}",
+                    hint=f"Your previous save is in backup {pre_id}",
+                ) from e
+            finally:
+                rmtree_quiet(staging)
+                if replaced:
+                    self._event(
+                        EventType.TWEAK,
+                        None,
+                        {
+                            "module_id": module_id,
+                            "location_id": location_id,
+                            "changes": wanted,
+                            "files": replaced,
+                            "pre_tweak_backup": pre_id,
+                        },
+                    )
+                    self._save_ledger()
+        finally:
+            rmtree_quiet(work)
+        log.info("tweak %s/%s finished: %s, pre-tweak %s", module_id, location_id, summary, pre_id)
+        return TweakResult(wanted, changed_files, pre_id)
 
     # ---- delete / edit / star ----------------------------------------------------------------
 

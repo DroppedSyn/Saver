@@ -35,7 +35,7 @@ def test_bad_modules_never_raise(tmp_path: Path) -> None:
     assert set(r.modules) == {"good_game"}
     e = _errors(r)
     assert e["syntax_error.py"].startswith("import failed: SyntaxError:")
-    assert "api_version 999 != supported 1" in e["wrong_api.py"]
+    assert "api_version 999 not supported (1, 2)" in e["wrong_api.py"]
     assert "invalid id 'Bad Slug!'" in e["bad_slug.py"]
     assert e["no_class.py"] == "no GameModule subclass found"
     assert not any(n.endswith("_syntax_error") for n in sys.modules)

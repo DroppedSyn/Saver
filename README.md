@@ -2,7 +2,8 @@
 
 Back up and restore game saves on Linux. Saver keeps compressed snapshots of a game's save folder,
 labels them with what it can read from the save (money, days played, …), and restores any of them,
-file by file, after first backing up whatever it's about to overwrite.
+file by file, after first backing up whatever it's about to overwrite. Modules can also offer
+**save tweaks**: small, safe edits of the current save (e.g. repairing My Summer Car's windshield).
 
 Game support comes from small drop-in **modules**. The built-in one supports **My Summer Car** (Steam,
 running under Proton).
@@ -52,12 +53,15 @@ the app is open, command-line commands are refused (exit code 3).
   and notes.
 - **Details** (bottom): files, game info, and an editable label and notes (saved when you click away).
 - **Right-click** a backup for Restore, Star, Edit label, Open backups folder and Delete.
+- **Save tweaks…** (header button, only for games whose module offers tweaks): checkboxes that change
+  the current save. My Summer Car has **Windshield broken**: untick it to repair the windshield.
 
 | Shortcut | Action |
 |---|---|
 | Ctrl+B | Back up now |
 | Ctrl+R | Restore the selected backup (or double-click it) |
 | Ctrl+D | Star / unstar the selection |
+| Ctrl+T | Save tweaks for the selected game |
 | F2 | Edit the selected backup's label |
 | Del | Delete the selection |
 | F5 | Refresh |
@@ -69,6 +73,11 @@ game-state files are ticked, settings-like files (e.g. My Summer Car's `options.
 are not. **"Backup current save, which will be overwritten?"** is ticked by default: Saver then makes a
 *Before restore* backup first, so a restore can always be undone. Restoring is blocked while the game
 is running.
+
+**Save tweaks** change the save on disk, so quit the game first (Saver blocks tweaks while it runs;
+the game would overwrite the change when it saves). Saver always makes a *Before tweak* backup first,
+so restoring that backup undoes the tweak. The game module does the edit on a private copy, Saver checks
+the result, and only then replaces the changed files.
 
 **Retention**: Saver keeps the newest **10** unstarred backups per game. Older ones are *marked* and
 deleted automatically **60 days** later; a banner warns you while any are marked (**Show** / **Delete
@@ -90,6 +99,7 @@ in Settings → Retention.
 ./saver [-v] delete BACKUP_ID --yes [--force-starred]
 ./saver [-v] retention          [--json]
 ./saver [-v] check              [--adopt-orphans]
+./saver [-v] tweaks MODULE [--location ID] [--set TWEAK=on|off ...] [--yes] [--json]
 ```
 
 - Wherever a `BACKUP_ID` is expected, any unique prefix of 4+ characters works (`./saver show 3f2a`).
@@ -98,6 +108,8 @@ in Settings → Retention.
   up the current save first unless `--no-backup-current`. `restore` and `delete` need `--yes`.
 - `check` reports missing and untracked archives and cleans leftovers; `--adopt-orphans` imports
   untracked archives back into the ledger.
+- `tweaks` lists a game's save tweaks and their current values; `--set windshield_broken=off --yes`
+  changes the save (after a *Before tweak* backup). Refused while the game runs.
 - `--json` prints machine-readable output. `-v` logs to stderr.
 - Exit codes: **0** ok · **1** user error (bad arguments, not found, refused, duplicate, starred) ·
   **2** operation failed (storage, integrity, restore, game running) · **3** another Saver is running.
@@ -161,7 +173,7 @@ class MyGame(GameModule):
         return {"save_size": MetaField("Save size", size, f"{size:,} bytes")}
 ```
 
-Reference (`saver.module_api`, API version 1):
+Reference (`saver.module_api`, API version 2; version-1 modules still load):
 
 | Piece | Meaning |
 |---|---|
@@ -172,10 +184,14 @@ Reference (`saver.module_api`, API version 1):
 | `extract_metadata(save_dir, ctx)` | Optional facts about a snapshot |
 | `validate(save_dir, ctx)` | Optional warnings about the live save folder (shown in the header) |
 | `restore_notices(save_dir, ctx)` | Optional warnings in the restore dialog |
+| `tweaks = (Tweak(tweak_id, label, description), …)` | Optional on/off edits the user can apply to the current save (shown as checkboxes) |
+| `read_tweaks(save_dir, ctx)` | With tweaks: `{tweak_id: bool}` read from the save (leave out what you can't read) |
+| `apply_tweaks(save_dir, changes, ctx)` | With tweaks: edit the files in `save_dir` (a private copy) so each tweak has its new value; raise if you can't. For Easy Save 2 bools: `es2.set_bool(data, key, value)` |
 | `ctx.override_save_dir(id)`, `ctx.proton_user_dir(app_id)`, `ctx.steam_libraries()`, `ctx.log` | What Saver offers modules |
 
 Rules: import only `saver.module_api` (and `saver.es2` for Unity *Easy Save 2* games, e.g.
-`es2.read_scalars(data)`) plus the standard library; never write to the save folder. Files starting
+`es2.read_scalars(data)`) plus the standard library; never write to the save folder (`apply_tweaks`
+only ever gets a private copy; Saver puts the result in place). Files starting
 with `_` or `.` aren't loaded. Extra module folders can be added in Settings → Modules.
 
 ## Where your data lives

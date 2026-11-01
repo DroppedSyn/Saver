@@ -111,6 +111,7 @@ class MainWindow(QMainWindow):
         self.games.current_changed.connect(self._set_current)
         self.games.activated.connect(self._on_game_activated)
         self.header.open_folder_requested.connect(self.open_save_folder)
+        self.header.tweaks_requested.connect(lambda: self.actions["tweaks"].trigger())
         self.filters.mode_changed.connect(self.set_filter)
         self.filters.text_changed.connect(self.backups.set_text)
         self.backups.star_clicked.connect(self._on_star_clicked)
@@ -118,7 +119,7 @@ class MainWindow(QMainWindow):
         self.backups.selection_changed.connect(self._on_selection_changed)
         self.backups.context_menu_requested.connect(self._on_context_menu)
         self.details.edited.connect(self._on_details_edited)
-        self.status.changed.connect(lambda _busy: self.actions.update())
+        self.status.changed.connect(lambda _busy: self._update_actions())
 
     # ---- state persistence -------------------------------------------------------------------
 
@@ -236,7 +237,23 @@ class MainWindow(QMainWindow):
             self.backups.select(sel)
         if not self.backups.has_selection():
             self.details.set_record(None)
+        self._update_actions()
+
+    def _update_actions(self) -> None:
         self.actions.update()
+        self.header.set_tweaks(
+            self.has_tweaks() and self.location is not None, self.actions["tweaks"].isEnabled()
+        )
+
+    def has_tweaks(self) -> bool:
+        """True if the selected game's module declares save tweaks."""
+        row = self.current_row
+        if row is None:
+            return False
+        try:
+            return bool(self.service.get_module(row.module_id).tweaks)
+        except SaverError:
+            return False
 
     def refresh_banners(self) -> None:
         """Show/remove the live retention banner."""

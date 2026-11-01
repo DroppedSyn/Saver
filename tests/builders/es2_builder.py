@@ -73,6 +73,7 @@ def make_msc_save(
     world_time: int = 8,
     permadeath: bool = False,
     deaths: int = 1,
+    windshield_broken: bool = False,
     extra_files: tuple[str, ...] = (),
 ) -> Path:
     """Write a synthetic My Summer Car save folder (all 7 files) into d."""
@@ -85,6 +86,8 @@ def make_msc_save(
         .int("WorldDay", world_day)
         .int("WorldTime", world_time)
         .bool("PlayerPermaDeath", permadeath)
+        .blob("WindshieldBrokenPos", es2.HASH_TRANSFORM, 40)
+        .bool("WindshieldBroken", windshield_broken)
         .string("PlayerName", "Teimo")
         .blob("CarColor", es2.HASH_COLOR, 16)
         .blob("CarPos", es2.HASH_VECTOR3, 12)

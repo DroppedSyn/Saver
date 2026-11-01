@@ -109,6 +109,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--yes", action="store_true", help="confirm")
     sp.add_argument("--force-starred", action="store_true", help="allow deleting a starred backup")
     cmd("retention", "show retention settings and backups marked for deletion", json_flag=True)
+    sp = cmd("tweaks", "show or change a game's save tweaks (changing needs --yes)", json_flag=True)
+    sp.add_argument("module", metavar="MODULE")
+    sp.add_argument("--location", default="default", metavar="ID")
+    sp.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="TWEAK=on|off",
+        help="change a tweak (repeatable); the current save is backed up first",
+    )
+    sp.add_argument("--yes", action="store_true", help="confirm --set")
     sp = cmd("check", "check archives against the ledger and clean temp files")
     sp.add_argument("--adopt-orphans", action="store_true", help="import untracked archives")
     return p
@@ -147,7 +158,9 @@ def _meta(rec: BackupRecord, key: str) -> str:
 
 
 def _kind(rec: BackupRecord) -> str:
-    return "pre-restore" if rec.kind == BackupKind.PRE_RESTORE else "manual"
+    return {BackupKind.PRE_RESTORE: "pre-restore", BackupKind.PRE_TWEAK: "pre-tweak"}.get(
+        rec.kind, "manual"
+    )
 
 
 def _retention(rec: BackupRecord) -> str:
@@ -397,6 +410,41 @@ def _cmd_retention(svc: SaverService, a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _parse_tweak(text: str) -> tuple[str, bool]:
+    key, sep, value = text.partition("=")
+    values = {"on": True, "true": True, "yes": True, "off": False, "false": False, "no": False}
+    if not sep or not key.strip() or value.strip().lower() not in values:
+        raise UsageError(f"tweaks: --set expects TWEAK=on|off, got {text!r}")
+    return key.strip(), values[value.strip().lower()]
+
+
+def _cmd_tweaks(svc: SaverService, a: argparse.Namespace) -> int:
+    if a.set:
+        if not a.yes:
+            raise UsageError("tweaks: refusing to change the save without --yes")
+        changes = dict(_parse_tweak(t) for t in a.set)
+        res = svc.apply_tweaks(a.module, a.location, changes)
+        if a.json:
+            _print_json(res)
+        elif not res.changed:
+            print("Nothing to change: the save already has those values.")
+        else:
+            done = ", ".join(f"{k}={'on' if v else 'off'}" for k, v in res.changed.items())
+            print(f"Changed {done} in {', '.join(res.files)}")
+            print(f"Your previous save was kept as backup {res.pre_tweak_id}")
+        return EXIT_OK
+    states = svc.tweaks(a.module, a.location)
+    if a.json:
+        _print_json(states)
+    elif not states:
+        print(f"{svc.get_module(a.module).display_name} has no tweaks.")
+    else:
+        word = {True: "on", False: "off", None: "unavailable"}
+        rows = [[t.tweak_id, word[t.value], t.label, t.description] for t in states]
+        print(format_table(["TWEAK", "VALUE", "NAME", "DESCRIPTION"], rows))
+    return EXIT_OK
+
+
 def _cmd_check(svc: SaverService, a: argparse.Namespace) -> int:
     rep = svc.integrity_check(clean=True)
     print(f"{len(svc.backups())} backups in the ledger.")
@@ -435,6 +483,7 @@ COMMANDS: dict[str, Callable[[SaverService, argparse.Namespace], int]] = {
     "delete": _cmd_delete,
     "retention": _cmd_retention,
     "check": _cmd_check,
+    "tweaks": _cmd_tweaks,
 }
 
 

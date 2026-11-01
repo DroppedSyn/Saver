@@ -1,4 +1,4 @@
-"""User flows (backup, restore, delete, settings, edit) as small controllers.
+"""User flows (backup, restore, delete, settings, edit, tweaks) as small controllers.
 
 Each flow talks to the window only through a FlowHost (a bundle of callables), runs service
 calls off the UI thread, and reports via the host's prompter/status/changed callbacks.
@@ -18,6 +18,8 @@ from saver.core.engine import (
     LocationStatus,
     RestoreResult,
     SaverService,
+    TweakResult,
+    TweakState,
 )
 from saver.core.errors import RestoreError, SaverError
 from saver.core.models import BackupRecord
@@ -25,6 +27,7 @@ from saver.ui.dialogs.backup_dialog import BackupDialog
 from saver.ui.dialogs.delete_dialog import DeleteDialog
 from saver.ui.dialogs.restore_dialog import RestoreDialog
 from saver.ui.dialogs.settings_dialog import SettingsDialog
+from saver.ui.dialogs.tweaks_dialog import TweaksDialog
 from uikit.formatting import human_size, local_time
 from uikit.prompt import Prompter
 
@@ -328,6 +331,72 @@ class AdoptFlow:
         h.run(h.service.adopt_orphans, on_done=done, busy_text="Importing archives…")
 
 
+class TweaksFlow:
+    """Module-defined save tweaks: dialog → automatic backup → change the live save."""
+
+    def __init__(self, host: FlowHost) -> None:
+        self.host = host
+
+    def make_dialog(self, game_name: str, states: list[TweakState], running: bool) -> TweaksDialog:
+        """Create the tweaks dialog (tests replace this)."""
+        return TweaksDialog(game_name, states, running, self.host.parent)
+
+    def start(self, module_id: str, game_name: str, loc: LocationStatus) -> None:
+        """Read the tweaks, show the dialog, apply what the user changed."""
+        h = self.host
+        if h.is_busy():
+            return
+        try:
+            states = h.service.tweaks(module_id, loc.location_id)
+            running = h.service.is_game_running(module_id)
+        except SaverError as e:
+            h.show_error(e)
+            return
+        if not states:
+            return
+        dlg = self.make_dialog(game_name, states, running)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        changes = dlg.changes()
+        if changes:
+            self.run(module_id, loc.location_id, changes, {t.tweak_id: t.label for t in states})
+
+    def run(
+        self, module_id: str, location_id: str, changes: dict[str, bool], labels: dict[str, str]
+    ) -> None:
+        """Apply in the background and report the outcome."""
+        h = self.host
+
+        def done(res: TweakResult) -> None:
+            if not res.changed:
+                h.changed(None, "Nothing to change", relocate=True)
+                return
+            what = ", ".join(
+                f"{labels.get(k, k)}: {'on' if v else 'off'}" for k, v in res.changed.items()
+            )
+            h.changed(res.pre_tweak_id, f"Save changed · {what}", relocate=True)
+            h.prompter.message(
+                "info",
+                "Save changed",
+                f"Changed {what}.\n\nYour previous save was kept as an automatic backup "
+                "(“Before tweak”). Restore it to undo.",
+            )
+
+        def failed(exc: BaseException) -> None:
+            h.show_error(exc)
+            h.changed(None, "Save not changed", relocate=True)
+
+        h.run(
+            h.service.apply_tweaks,
+            module_id,
+            location_id,
+            changes,
+            on_done=done,
+            on_error=failed,
+            busy_text="Backing up and changing the save…",
+        )
+
+
 class Flows:
     """All flows for one window."""
 
@@ -343,3 +412,4 @@ class Flows:
         self.settings = SettingsFlow(host, on_settings_applied)
         self.edit = EditFlow(host)
         self.adopt = AdoptFlow(host, on_adopted)
+        self.tweaks = TweaksFlow(host)
