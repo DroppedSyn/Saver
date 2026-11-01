@@ -1672,7 +1672,7 @@ the pre-refactor look; `MainWindow` is a thin composition.
 ---
 
 ### P13: Polish and release · branch `phase-13-polish` · needs Gate D2 · ends at 🧑 **Gate E**
-- [ ] **T13.1** `adopt_orphans` (§11.10) + `./saver check --adopt-orphans` + a GUI integrity banner
+- [x] **T13.1** `adopt_orphans` (§11.10) + `./saver check --adopt-orphans` + a GUI integrity banner
   ("N untracked archives found · Import").
 - [ ] **T13.2** README: install, run, CLI reference, writing a module (a complete minimal example module),
   data folder layout, backing up the backups (copy `data/`), troubleshooting (lock file, ledger recovery,
@@ -1859,3 +1859,9 @@ the pre-refactor look; `MainWindow` is a thin composition.
   (file mtimes, random backup id, ±1 digit of an archive size). One new-test segfault (painting on a
   temporary QImage) was a test bug, fixed.
 - 2026-11-01 · Gate D2 · Passed. Leftover from Gate D step D8 (fake `msc_copy` module) removed from /tmp; the stale `/tmp/mods` entry in the user's settings is left for the user to remove (agents don't edit `data/`). A missing extra module folder is skipped with a log warning, no error banner.
+- 2026-11-01 · P13 · `adopt_orphans()` returns an `AdoptReport(adopted, problems)` rather than a bare
+  `list[str]`, so the CLI/GUI can say what was skipped and why. Each orphan is re-validated
+  (`ledger.validate_record`, now public) and `verify_archive`ed before adoption. Adopted records come back
+  unstarred/active; `archive_size` is taken from the file (the manifest doesn't carry it, see P07 note).
+  CLI: `check --adopt-orphans` (exit 2 only if everything failed). GUI: the "N untracked archive(s) found"
+  startup banner has an **Import** button.

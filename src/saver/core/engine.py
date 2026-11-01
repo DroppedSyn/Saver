@@ -31,7 +31,7 @@ from saver.core.errors import (
     StorageError,
 )
 from saver.core.fsutil import copy_with_hash, replace, rmtree_quiet, sha256_file, unlink
-from saver.core.ledger import Ledger
+from saver.core.ledger import Ledger, validate_record
 from saver.core.lock import InstanceLock
 from saver.core.logging_setup import setup_logging
 from saver.core.models import (
@@ -48,7 +48,13 @@ from saver.core.module_loader import LoadReport, load_modules, unload_all
 from saver.core.resolve import STAGING_PREFIX, ResolvedFile, missing_required, resolve_files
 from saver.core.retention import RetentionDecision, decide
 from saver.core.settings import Settings
-from saver.core.storage import SnapshotFile, extract_members, verify_archive, write_archive
+from saver.core.storage import (
+    SnapshotFile,
+    extract_members,
+    read_manifest,
+    verify_archive,
+    write_archive,
+)
 from saver.module_api import GameModule, MetaField, SaveLocation
 from saver.platform import get_platform
 from saver.platform.base import Platform
@@ -126,6 +132,12 @@ class IntegrityReport:
     def found_anything(self) -> bool:
         """True if anything was found or cleaned."""
         return bool(self.missing_archives or self.orphans or self.cleaned_tmp)
+
+
+@dataclass(slots=True)
+class AdoptReport:
+    adopted: list[str] = field(default_factory=list)  # backup ids re-added to the ledger
+    problems: list[tuple[str, str]] = field(default_factory=list)  # (archive path, reason)
 
 
 @dataclass(slots=True)
@@ -1105,6 +1117,53 @@ class SaverService:
                     report.cleaned_tmp,
                 )
             return report
+
+    def adopt_orphans(self) -> AdoptReport:
+        """Re-add untracked archives to the ledger from their manifests (§11.10).
+
+        Invalid or conflicting archives are reported and left alone (never deleted). Adopted records
+        come back active (not marked) and unstarred; retention runs afterwards.
+        """
+        report = AdoptReport()
+        with self._mutating():
+            orphans = self.integrity_check(clean=False).orphans
+            for rel in orphans:
+                path = self.data_dir / rel
+                try:
+                    manifest = read_manifest(path)
+                except StorageError as e:
+                    report.problems.append((rel, f"unreadable: {e.message}"))
+                    continue
+                data = dict(manifest)
+                data.update(
+                    archive=rel,
+                    archive_size=path.stat().st_size,
+                    starred=False,
+                    starred_at=None,
+                    retention={"state": "active", "marked_at": None, "delete_after": None},
+                )
+                problems = validate_record(data)
+                if problems:
+                    report.problems.append((rel, "invalid manifest: " + "; ".join(problems[:3])))
+                    continue
+                if self.ledger.has(data["id"]):
+                    report.problems.append((rel, f"backup {data['id']} is already in the ledger"))
+                    continue
+                rec = BackupRecord.from_dict(data)
+                try:
+                    verify_archive(path, rec.files)
+                except StorageError as e:
+                    report.problems.append((rel, f"damaged: {e.message}"))
+                    continue
+                self.ledger.add(rec)
+                self._event(EventType.ADOPT, rec.id, {"archive": rel})
+                report.adopted.append(rec.id)
+            if report.adopted:
+                self._save_ledger()
+            log.info("adopt: %d adopted, %d skipped", len(report.adopted), len(report.problems))
+        if report.adopted:
+            self.apply_retention()
+        return report
 
     # ---- settings / modules ------------------------------------------------------------------
 

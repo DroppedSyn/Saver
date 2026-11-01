@@ -289,3 +289,28 @@ def test_marked_record_greys_restore(make_window, svc) -> None:
     w = make_window()
     w.backups.select(r.id)
     assert w.actions["restore"].isEnabled()  # marked backups can still be restored
+
+
+def test_adopt_banner_import(qtbot, svc, env, make_window) -> None:
+    from saver.core.ledger import Ledger
+
+    r = svc.create_backup("my_summer_car", label="lost").record
+    svc.close()
+    p = env.data / "ledger.json"
+    led, _ = Ledger.load(p)
+    led.remove(r.id)
+    led.save(p, env.clock)
+    svc2 = env.open("gui")
+    try:
+        w = make_window(svc2)
+        b = w.banners.banner("startup-adopt")
+        assert b is not None and b.text() == "1 untracked archive(s) found"
+        assert [x.text() for x in b.buttons] == ["Import", "Details"]
+        b.buttons[0].click()
+        qtbot.waitUntil(lambda: bool(w.messages), timeout=5000)
+        wait_idle(qtbot, w)
+        assert w.messages[-1][2].startswith("Imported 1 backup(s).")
+        assert "startup-adopt" not in w.banners.visible_keys()
+        assert w.backups.proxy.rowCount() == 1
+    finally:
+        svc2.close()

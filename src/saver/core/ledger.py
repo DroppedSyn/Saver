@@ -127,6 +127,11 @@ def validate(data: Any) -> list[str]:
     return problems
 
 
+def validate_record(rec: Any) -> list[str]:
+    """Problems with one backup record dict (empty means valid)."""
+    return _validate_record(rec)
+
+
 def _validate_record(rec: Any) -> list[str]:
     if not isinstance(rec, dict):
         return ["not an object"]

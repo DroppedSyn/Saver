@@ -175,7 +175,8 @@ def test_retention_and_check(env, capsys) -> None:
     assert len(json.loads(run(capsys, "list", "--marked", "--json")[1])) == 1
     code, out, _ = run(capsys, "check")
     assert code == 0 and "All archives present" in out
-    assert run(capsys, "check", "--adopt-orphans")[0] == 1
+    code, out, _ = run(capsys, "check", "--adopt-orphans")
+    assert code == 0 and "Imported 0 archive(s)" in out
 
 
 def test_lock_held_exit_3(env, capsys) -> None:
@@ -214,3 +215,19 @@ def test_id_prefix(env, capsys) -> None:
     assert code == 0 and bid in out
     code, _, err = run(capsys, "star", "ab")
     assert code == 1 and "at least 4" in err
+
+
+def test_check_adopt_orphans(env, capsys) -> None:
+    bid = _backup(capsys)
+    from saver.core.ledger import Ledger
+
+    p = env.data / "ledger.json"
+    led, _ = Ledger.load(p)
+    led.remove(bid)
+    led.save(p, env.clock)
+    code, out, err = run(capsys, "check")
+    assert code == 0 and "untracked archive:" in out and "--adopt-orphans" in out
+    assert "notice: 1 untracked archive(s) found" in err
+    code, out, _ = run(capsys, "check", "--adopt-orphans")
+    assert code == 0 and f"imported: {bid}" in out and "Imported 1 archive(s)" in out
+    assert bid in run(capsys, "list")[1]

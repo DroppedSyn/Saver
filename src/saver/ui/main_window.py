@@ -56,13 +56,16 @@ class MainWindow(QMainWindow):
                 changed=self._on_changed,
             ),
             on_settings_applied=self.after_settings,
+            on_adopted=lambda: self.banners.remove(notices.ADOPT_KEY),
         )
         self.actions = ActionsController(self)
         self.toolbar = self.actions.toolbar
         self._connect()
         self.state = WindowState(paths.ui_state_path())
         self._restore_state()
-        notices.show_startup(self.banners, self.service.startup_notices, self.prompter)
+        notices.show_startup(
+            self.banners, self.service.startup_notices, self.prompter, self.flows.adopt.run
+        )
         self.refresh()
 
     # ---- construction ------------------------------------------------------------------------
