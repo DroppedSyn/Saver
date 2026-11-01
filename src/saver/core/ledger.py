@@ -84,7 +84,10 @@ def migrate(data: dict) -> dict:
     while version < CURRENT_SCHEMA:
         step = MIGRATIONS.get(version)
         if step is None:
-            raise LedgerError(f"no ledger migration from schema {version}")
+            raise LedgerError(
+                f"No ledger migration from schema {version}",
+                hint="Update Saver to a newer version.",
+            )
         data = step(data)
         new_version = data.get("schema_version")
         if not isinstance(new_version, int) or new_version <= version:
@@ -276,7 +279,10 @@ class Ledger:
         for r in self.backups:
             if r.id == backup_id:
                 return r
-        raise BackupNotFoundError(f"No backup with id {backup_id}")
+        raise BackupNotFoundError(
+            f"No backup with id {backup_id}",
+            hint="Run 'saver list' to see backup ids (a unique prefix of 4+ characters works).",
+        )
 
     def has(self, backup_id: str) -> bool:
         """True if a record with this id exists."""

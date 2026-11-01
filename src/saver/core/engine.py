@@ -67,6 +67,7 @@ NOTES_MAX = 10_000
 SNAPSHOT_ATTEMPTS = 3
 SNAPSHOT_RETRY_DELAY = 0.5
 MIN_ID_PREFIX = 4
+MODULE_HINT = "See Settings → Modules (or 'saver modules') for module load errors."
 NOT_FOUND_HINT = "Set a path override in Settings → Steam"
 
 
@@ -254,7 +255,8 @@ class SaverService:
         except BaseException:
             lock.release()
             raise
-        log.info("opened (%s) in %.0f ms", lock_role, (time.monotonic() - started) * 1000)
+        level = logging.INFO if lock_role == "gui" else logging.DEBUG
+        log.log(level, "opened (%s) in %.0f ms", lock_role, (time.monotonic() - started) * 1000)
         return svc
 
     def _startup(self) -> None:
@@ -342,7 +344,7 @@ class SaverService:
     def _module(self, module_id: str) -> GameModule:
         lm = self._report.modules.get(module_id)
         if lm is None:
-            raise ModuleNotLoadedError(f"Module {module_id} is not loaded")
+            raise ModuleNotLoadedError(f"Module {module_id} is not loaded", hint=MODULE_HINT)
         return lm.module
 
     def _locate(self, module: GameModule) -> list[SaveLocation]:
@@ -680,7 +682,7 @@ class SaverService:
                 missing, hint=f"Is this a complete {module.display_name} save? ({save_dir})"
             )
         if not files:
-            raise StorageError("nothing to back up", hint=f"No matching files in {save_dir}")
+            raise StorageError("Nothing to back up", hint=f"No matching files in {save_dir}")
         if not allow_duplicate:
             h = self._live_hash(module, loc)
             for r in self.ledger.group(module_id, location_id):
@@ -856,12 +858,14 @@ class SaverService:
         if not plan.can_restore:
             text = "; ".join(plan.blockers)
             if rec.module_id not in self._report.modules:
-                raise ModuleNotLoadedError(text)
+                raise ModuleNotLoadedError(text, hint=MODULE_HINT)
             if plan.game_running:
                 raise GameRunningError(text, hint="Quit the game completely, then try again.")
             if plan.target is None:
                 raise LocationNotFoundError(text, hint=NOT_FOUND_HINT)
-            raise IntegrityError(text)
+            raise IntegrityError(
+                text, hint="The archive file was moved or deleted. Run 'saver check' for details."
+            )
         assert plan.target is not None
         target = plan.target
         known = {f.path: f for f in rec.files}
@@ -1182,7 +1186,10 @@ class SaverService:
     def reload_modules(self) -> LoadReport:
         """Re-import all module files (refused while an operation runs)."""
         if self.busy:
-            raise SaverError("Cannot reload while an operation is running")
+            raise SaverError(
+                "Cannot reload while an operation is running",
+                hint="Wait for the current backup/restore to finish, then reload.",
+            )
         with self._rlock:
             unload_all()
             report = load_modules(self._module_dirs())

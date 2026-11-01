@@ -19,6 +19,11 @@ from saver.core.models import FileEntry
 log = logging.getLogger("saver.storage")
 
 MANIFEST = "manifest.json"
+DAMAGED_HINT = (
+    "The backup archive is damaged or was changed outside Saver. Use another backup, and run "
+    "'saver check' to look for other problems."
+)
+WRITE_HINT = "Check free disk space and that the data folder is writable."
 PREFIX = "files/"
 _TAR_ERRORS = (tarfile.TarError, OSError, EOFError, ValueError)
 
@@ -83,7 +88,7 @@ def write_archive(
         if isinstance(e, StorageError | KeyboardInterrupt):
             raise
         if isinstance(e, Exception):
-            raise StorageError(f"Could not write archive {dest.name}: {e}") from e
+            raise StorageError(f"Could not write archive {dest.name}: {e}", hint=WRITE_HINT) from e
         raise
     fsync_dir(dest.parent)
     return dest.stat().st_size
@@ -128,17 +133,21 @@ def verify_archive(path: Path, expected: list[FileEntry]) -> None:
                 if sha != want[rel].sha256 or size != want[rel].size:
                     raise IntegrityError(f"{path.name}: {rel} is corrupted (checksum mismatch)")
                 seen.add(rel)
-    except IntegrityError:
+    except IntegrityError as e:
+        e.hint = e.hint or DAMAGED_HINT
         raise
     except FileNotFoundError as e:
-        raise IntegrityError(f"Archive is missing: {path}") from e
+        raise IntegrityError(
+            f"Archive is missing: {path}",
+            hint="The file was moved or deleted outside Saver. Run 'saver check' for details.",
+        ) from e
     except (json.JSONDecodeError, *_TAR_ERRORS) as e:
-        raise IntegrityError(f"{path.name} is unreadable: {e}") from e
+        raise IntegrityError(f"{path.name} is unreadable: {e}", hint=DAMAGED_HINT) from e
     if not manifest_ok:
-        raise IntegrityError(f"{path.name}: manifest.json is missing")
+        raise IntegrityError(f"{path.name}: manifest.json is missing", hint=DAMAGED_HINT)
     missing = sorted(set(want) - seen)
     if missing:
-        raise IntegrityError(f"{path.name}: missing files {', '.join(missing)}")
+        raise IntegrityError(f"{path.name}: missing files {', '.join(missing)}", hint=DAMAGED_HINT)
 
 
 def read_manifest(path: Path) -> dict[str, Any]:
@@ -207,9 +216,12 @@ def extract_members(
     except BaseException as e:
         for p in written.values():
             p.unlink(missing_ok=True)
-        if isinstance(e, IntegrityError) or not isinstance(e, Exception):
+        if isinstance(e, IntegrityError):
+            e.hint = e.hint or DAMAGED_HINT
+            raise
+        if not isinstance(e, Exception):
             raise
         if isinstance(e, (json.JSONDecodeError, *_TAR_ERRORS)):
-            raise IntegrityError(f"{Path(path).name} is unreadable: {e}") from e
+            raise IntegrityError(f"{Path(path).name} is unreadable: {e}", hint=DAMAGED_HINT) from e
         raise
     return written

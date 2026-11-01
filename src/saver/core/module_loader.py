@@ -120,7 +120,7 @@ def load_modules(dirs: list[Path]) -> LoadReport:
                     report.errors.append((path, msg))
                     continue
                 report.modules[cls.id] = LoadedModule(instance, path)
-                log.info("loaded module %s %s from %s", cls.id, cls.version, path)
+                log.debug("loaded module %s %s from %s", cls.id, cls.version, path)
     return report
 
 

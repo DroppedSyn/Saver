@@ -127,7 +127,7 @@ def test_zero_files(env, fake_platform) -> None:
             "module_overrides": {"raises_in_metadata": {"save_dir": str(empty)}},
         }
     )[0].save(env.data / "settings.json")
-    with env.open() as svc, pytest.raises(StorageError, match="nothing to back up"):
+    with env.open() as svc, pytest.raises(StorageError, match="Nothing to back up"):
         svc.create_backup("raises_in_metadata")
 
 

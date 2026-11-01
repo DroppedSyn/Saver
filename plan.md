@@ -1679,8 +1679,8 @@ the pre-refactor look; `MainWindow` is a thin composition.
   Steam Cloud), and the rules "never `git clean -x`" and "always the venv".
 - [x] **T13.3** `modules/_TEMPLATE.py.txt`: a commented template for new modules (the `.txt` suffix keeps it
   from being loaded).
-- [ ] **T13.4** Error-message pass: every `SaverError` raised has a clear message, and a hint where actionable.
-- [ ] **T13.5** Log review: one INFO line per operation, no noise, no contents.
+- [x] **T13.4** Error-message pass: every `SaverError` raised has a clear message, and a hint where actionable.
+- [x] **T13.5** Log review: one INFO line per operation, no noise, no contents.
 - [ ] **T13.6** `installer.sh --check` green, `.venv/bin/pytest -m "slow or not slow"` green.
 - [ ] **T13.7** Version 1.0.0. Tag `v1.0.0` **after** Gate E passes.
 
