@@ -17,7 +17,7 @@ from saver.core.errors import SaverError
 from saver.core.models import BackupRecord
 from saver.ui import notices
 from saver.ui.actions_controller import ActionsController
-from saver.ui.backup_table import FILTER_MARKED
+from saver.ui.backup_table import FILTER_MARKED, backups_left
 from saver.ui.backups_view import BackupsView
 from saver.ui.details_pane import DetailsPane
 from saver.ui.filter_bar import FilterBar
@@ -233,6 +233,10 @@ class MainWindow(QMainWindow):
         )
         applicable = loc is not None and loc.exists and bool(loc.files)
         self.header.set_current(svc.get(current) if current else None, applicable)
+        left = None
+        if row is not None and row.location_id is not None:
+            left = backups_left(recs, rs.keep)
+        self.header.set_backups_left(left, rs.keep, rs.grace_days)
         if sel:
             self.backups.select(sel)
         if not self.backups.has_selection():

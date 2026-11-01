@@ -21,6 +21,7 @@ from uikit import theme
 from uikit.formatting import human_size, local_time, short_time
 from uikit.icons import theme_icon
 
+BACKUPS_LEFT = "Backups left:"
 NOT_BACKED_UP = "○ Current save isn't backed up yet"
 NOT_FOUND_HINT = "Double-click the game, or set a save-folder override in Settings → Steam."
 
@@ -72,6 +73,13 @@ class HeaderPanel(QWidget):
         lay.addLayout(path_row)
         self.stats = QLabel()
         lay.addWidget(self.stats)
+        self.left_line = QLabel()
+        self.left_line.setTextFormat(Qt.TextFormat.RichText)
+        self.left_line.setWordWrap(True)
+        self.left_line.setMinimumWidth(40)
+        self.left_line.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.left_line.setVisible(False)
+        lay.addWidget(self.left_line)
         self.current = QLabel()
         self.current.setTextFormat(Qt.TextFormat.RichText)
         lay.addWidget(self.current)
@@ -83,9 +91,10 @@ class HeaderPanel(QWidget):
     def show_nothing(self) -> None:
         """No module loaded."""
         self.title.setText("No game modules loaded")
-        for w in (self.sub, self.path, self.stats, self.warn, self.current):
+        for w in (self.sub, self.path, self.stats, self.warn, self.current, self.left_line):
             w.setText("")
         self.current.setVisible(False)
+        self.left_line.setVisible(False)
         self.open_folder.setEnabled(False)
         self.tweaks.setVisible(False)
 
@@ -125,6 +134,28 @@ class HeaderPanel(QWidget):
             warns.insert(0, f"⚠  {game} is running")
         self.warn.setText("\n".join(warns))
         self.warn.setVisible(bool(warns))
+
+    def set_backups_left(self, left: int | None, keep: int, grace_days: int) -> None:
+        """The game-wide 'Backups left' line. left=None hides it."""
+        if left is None:
+            self.left_line.setText("")
+            self.left_line.setVisible(False)
+            return
+        self.left_line.setVisible(True)
+        mute = theme.hex_(theme.muted())
+        number = f"<b>{left}</b>"
+        after = "then each new backup marks the oldest unstarred one for deletion"
+        if left == 0:
+            number = f'<span style="color:{theme.hex_(theme.WARN)}">{number}</span>'
+            after = "each new backup marks the oldest unstarred one for deletion"
+        self.left_line.setText(
+            f'{BACKUPS_LEFT} {number}<span style="color:{mute}"> · {after}</span>'
+        )
+        self.left_line.setToolTip(
+            f"Saver keeps the newest {keep} unstarred backups of this game. Older ones are "
+            f"marked for deletion and deleted {grace_days} days later. Starred (★) backups "
+            "don't count and are kept forever."
+        )
 
     def set_current(self, record: BackupRecord | None, applicable: bool) -> None:
         """The 'current save matches…' line. applicable=False hides it (no readable save)."""
