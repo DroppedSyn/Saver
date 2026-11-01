@@ -1657,7 +1657,7 @@ when a second project uses it).
 - [x] **T12b.6** Tests: unit tests for every `uikit` component (no Saver imports in those tests); all existing
   GUI tests still pass, adapted only where internals moved. Re-render the offscreen screenshots (Breeze Dark
   palette + light) and compare them with the pre-refactor ones; differences must be explained.
-- [ ] **T12b.7** `src/uikit/README.md`: what's in the kit, a minimal example app, theming rules. Version 0.5.0.
+- [x] **T12b.7** `src/uikit/README.md`: what's in the kit, a minimal example app, theming rules. Version 0.5.0.
 **Acceptance:** layering test proves `uikit` is Saver-free; full suite green (incl. `slow`); screenshots match
 the pre-refactor look; `MainWindow` is a thin composition.
 
