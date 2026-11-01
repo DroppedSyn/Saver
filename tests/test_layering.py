@@ -71,3 +71,41 @@ def test_checker_catches_violations(tmp_path: Path) -> None:
     p = tmp_path / "x.py"
     p.write_text("import PySide6.QtCore\nfrom saver.core import engine\nfrom saver import es2\n")
     assert _imports(p) == ["PySide6.QtCore", "saver.core", "saver.es2"]
+
+
+UIKIT = REPO / "src" / "uikit"
+
+
+def test_uikit_is_app_independent() -> None:
+    """uikit imports only PySide6 + stdlib + itself, never Saver."""
+    bad = [
+        f"{p.relative_to(REPO)}: {n}"
+        for p in sorted(UIKIT.rglob("*.py"))
+        for n in _imports(p)
+        if n.split(".")[0] == "saver"
+    ]
+    assert bad == []
+
+
+def test_core_and_cli_do_not_use_uikit() -> None:
+    bad = [
+        f"{p.relative_to(REPO)}: {n}"
+        for p in [
+            *sorted((SRC / "core").rglob("*.py")),
+            SRC / "cli.py",
+            *sorted((SRC / "platform").rglob("*.py")),
+        ]
+        for n in _imports(p)
+        if n.split(".")[0] == "uikit"
+    ]
+    assert bad == []
+
+
+def test_uikit_tests_do_not_import_saver() -> None:
+    bad = [
+        f"{p.relative_to(REPO)}: {n}"
+        for p in sorted((REPO / "tests" / "uikit").glob("*.py"))
+        for n in _imports(p)
+        if n.split(".")[0] in ("saver", "tests") and not n.startswith("tests.uikit")
+    ]
+    assert bad == []

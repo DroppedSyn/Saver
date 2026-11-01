@@ -1,6 +1,6 @@
 from datetime import timedelta, timezone
 
-from saver.ui.formatting import local_date, local_time, short_time, size_pair
+from uikit.formatting import local_date, local_time, short_time, size_pair
 
 TZ = timezone(timedelta(hours=1))
 

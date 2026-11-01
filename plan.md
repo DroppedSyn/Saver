@@ -1654,7 +1654,7 @@ when a second project uses it).
 - [x] **T12b.5** Dialogs take plain data plus callables instead of `SaverService` where practical (e.g.
   `RestoreDialog(plan, is_running=…)`). Message/ask hooks go through one injectable `Prompter` (tests use a
   fake).
-- [ ] **T12b.6** Tests: unit tests for every `uikit` component (no Saver imports in those tests); all existing
+- [x] **T12b.6** Tests: unit tests for every `uikit` component (no Saver imports in those tests); all existing
   GUI tests still pass, adapted only where internals moved. Re-render the offscreen screenshots (Breeze Dark
   palette + light) and compare them with the pre-refactor ones; differences must be explained.
 - [ ] **T12b.7** `src/uikit/README.md`: what's in the kit, a minimal example app, theming rules. Version 0.5.0.
