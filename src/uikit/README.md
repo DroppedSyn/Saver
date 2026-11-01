@@ -20,7 +20,8 @@ Small, app-independent building blocks for PySide6 desktop apps. Extracted from 
 | `uikit.actions` | `ActionSpec` + `ActionRegistry`: declare each action once (text, icon, shortcut, tip, `enabled_when`), then `build_menu_bar`, `fill_toolbar(primary=…)`, `context_menu`, `update()` |
 | `uikit.icons` | `theme_icon(name, fallback, widget)`: desktop theme icon with a QStyle fallback |
 | `uikit.formatting` | `human_size`, `local_time` ("1 Nov 2026, 05:30"), `short_time`, `local_date`, `relative`, `truncate`, `parse_iso` |
-| `uikit.widgets` | `BannerArea`/`Banner` (dismissable tinted notices with ≤2 actions), `SectionTitle`, `PillGroup` (exclusive toggle pills), `EmptyState` (centred message over an item view), `TwoLineDelegate` (dot + bold title + muted subtitle rows) |
+| `uikit.widgets` | `BannerArea`/`Banner` (dismissable tinted notices with ≤2 actions), `SectionTitle`, `PillGroup` (exclusive toggle pills), `EmptyState` (centred message over an item view), `TwoLineDelegate` (dot + bold title + muted subtitle rows), `PathList` (editable folder list with Add…/Remove; you pass the picker), `TitleBar` (big title + muted subtitle), `StatusLine` (one rich line: emphasised text + muted ` · detail`, plain text in, hidden when cleared) |
+| `uikit.dialogs` | `CheckListDialog(title, [CheckItem(key, label, value, description)], heading=, note=, blocked=, ok_text=)`: on/off options; `changes()` returns only flipped keys; `value=None` = unavailable; `blocked` disables everything and shows a warning |
 
 ## Minimal example
 

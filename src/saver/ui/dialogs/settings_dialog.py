@@ -1,6 +1,5 @@
 """Settings dialog (§15.6): General, Retention, Modules, Steam."""
 
-from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtWidgets import (
@@ -30,53 +29,12 @@ from saver.core.engine import SaverService
 from saver.core.retention import decide
 from saver.core.settings import Settings
 from uikit import theme
+from uikit.widgets import PathList
 
 GRACE_TOOLTIP = (
     "Days between a backup being marked and being deleted. Changes apply to newly marked "
     "backups; existing deletion dates are kept."
 )
-
-
-class _PathList(QWidget):
-    """A list of folders with Add/Remove buttons."""
-
-    def __init__(self, values: list[str], pick: Callable[[], str | None]) -> None:
-        super().__init__()
-        self._pick = pick
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        self.list = QListWidget()
-        self.list.addItems(values)
-        self.list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.list.setMaximumHeight(110)
-        lay.addWidget(self.list, 1)
-        col = QVBoxLayout()
-        self.add_button = QPushButton("Add…")
-        self.remove_button = QPushButton("Remove")
-        self.add_button.clicked.connect(self._add)
-        self.remove_button.clicked.connect(self._remove)
-        col.addWidget(self.add_button)
-        col.addWidget(self.remove_button)
-        col.addStretch(1)
-        lay.addLayout(col)
-
-    def values(self) -> list[str]:
-        """Folders in the list."""
-        return [self.list.item(i).text() for i in range(self.list.count())]
-
-    def add(self, path: str) -> None:
-        """Append a folder (no duplicates)."""
-        if path and path not in self.values():
-            self.list.addItem(path)
-
-    def _add(self) -> None:
-        path = self._pick()
-        if path:
-            self.add(path)
-
-    def _remove(self) -> None:
-        for item in self.list.selectedItems():
-            self.list.takeItem(self.list.row(item))
 
 
 class SettingsDialog(QDialog):
@@ -209,7 +167,7 @@ class SettingsDialog(QDialog):
         self.module_errors.setStyleSheet("color: #da4453;")
         lay.addWidget(self.module_errors)
         lay.addWidget(QLabel("Extra module folders (scanned after the built-in modules folder):"))
-        self.module_dirs = _PathList(
+        self.module_dirs = PathList(
             self.settings.extra_module_dirs, lambda: self.pick_directory("Module folder")
         )
         lay.addWidget(self.module_dirs)
@@ -245,7 +203,7 @@ class SettingsDialog(QDialog):
         self.libraries.setMaximumHeight(100)
         lay.addWidget(self.libraries)
         lay.addWidget(QLabel("Extra Steam folders (checked before the usual locations):"))
-        self.steam_roots = _PathList(
+        self.steam_roots = PathList(
             self.settings.steam_roots, lambda: self.pick_directory("Steam folder")
         )
         lay.addWidget(self.steam_roots)

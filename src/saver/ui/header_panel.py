@@ -1,14 +1,10 @@
 """The selected game's header: title, location, path, stats, current-save line, warnings."""
 
-import html
-
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QSizePolicy,
     QStyle,
     QVBoxLayout,
     QWidget,
@@ -20,6 +16,7 @@ from saver.ui.backup_table import CURRENT_TOOLTIP
 from uikit import theme
 from uikit.formatting import human_size, local_time, short_time
 from uikit.icons import theme_icon
+from uikit.widgets import StatusLine, TitleBar
 
 BACKUPS_LEFT = "Backups left:"
 NOT_BACKED_UP = "○ Current save isn't backed up yet"
@@ -37,17 +34,9 @@ class HeaderPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(4)
-        row = QHBoxLayout()
-        self.title = QLabel()
-        theme.style_font(self.title, scale=1.6, weight=QFont.Weight.Bold)
-        row.addWidget(self.title)
-        self.sub = QLabel()
-        self.sub.setWordWrap(True)
-        self.sub.setMinimumWidth(40)
-        self.sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        theme.make_muted(self.sub)
-        row.addWidget(self.sub, 1, Qt.AlignmentFlag.AlignBottom)
-        lay.addLayout(row)
+        self.title_bar = TitleBar()
+        self.title, self.sub = self.title_bar.title, self.title_bar.subtitle
+        lay.addWidget(self.title_bar)
         path_row = QHBoxLayout()
         self.path = QLabel()
         self.path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -73,15 +62,9 @@ class HeaderPanel(QWidget):
         lay.addLayout(path_row)
         self.stats = QLabel()
         lay.addWidget(self.stats)
-        self.left_line = QLabel()
-        self.left_line.setTextFormat(Qt.TextFormat.RichText)
-        self.left_line.setWordWrap(True)
-        self.left_line.setMinimumWidth(40)
-        self.left_line.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.left_line.setVisible(False)
+        self.left_line = StatusLine()
         lay.addWidget(self.left_line)
-        self.current = QLabel()
-        self.current.setTextFormat(Qt.TextFormat.RichText)
+        self.current = StatusLine()
         lay.addWidget(self.current)
         self.warn = QLabel()
         self.warn.setWordWrap(True)
@@ -91,10 +74,10 @@ class HeaderPanel(QWidget):
     def show_nothing(self) -> None:
         """No module loaded."""
         self.title.setText("No game modules loaded")
-        for w in (self.sub, self.path, self.stats, self.warn, self.current, self.left_line):
+        for w in (self.sub, self.path, self.stats, self.warn):
             w.setText("")
-        self.current.setVisible(False)
-        self.left_line.setVisible(False)
+        self.current.clear_line()
+        self.left_line.clear_line()
         self.open_folder.setEnabled(False)
         self.tweaks.setVisible(False)
 
@@ -111,7 +94,7 @@ class HeaderPanel(QWidget):
         self.stats.setText("")
         self.warn.setText("")
         self.warn.setVisible(False)
-        self.current.setVisible(False)
+        self.current.clear_line()
         self.open_folder.setEnabled(False)
 
     def show_location(self, game: str, loc: LocationStatus) -> None:
@@ -138,44 +121,38 @@ class HeaderPanel(QWidget):
     def set_backups_left(self, left: int | None, keep: int, grace_days: int) -> None:
         """The game-wide 'Backups left' line. left=None hides it."""
         if left is None:
-            self.left_line.setText("")
-            self.left_line.setVisible(False)
+            self.left_line.clear_line()
             return
-        self.left_line.setVisible(True)
-        mute = theme.hex_(theme.muted())
-        number = f"<b>{left}</b>"
-        after = "then each new backup marks the oldest unstarred one for deletion"
-        if left == 0:
-            number = f'<span style="color:{theme.hex_(theme.WARN)}">{number}</span>'
-            after = "each new backup marks the oldest unstarred one for deletion"
-        self.left_line.setText(
-            f'{BACKUPS_LEFT} {number}<span style="color:{mute}"> · {after}</span>'
-        )
-        self.left_line.setToolTip(
-            f"Saver keeps the newest {keep} unstarred backups of this game. Older ones are "
-            f"marked for deletion and deleted {grace_days} days later. Starred (★) backups "
-            "don't count and are kept forever."
+        self.left_line.show_line(
+            f"{BACKUPS_LEFT} {left}",
+            "each new backup marks the oldest unstarred one for deletion"
+            if left == 0
+            else "then each new backup marks the oldest unstarred one for deletion",
+            color=theme.WARN if left == 0 else None,
+            bold=True,
+            tooltip=(
+                f"Saver keeps the newest {keep} unstarred backups of this game. Older ones are "
+                f"marked for deletion and deleted {grace_days} days later. Starred (★) backups "
+                "don't count and are kept forever."
+            ),
         )
 
     def set_current(self, record: BackupRecord | None, applicable: bool) -> None:
         """The 'current save matches…' line. applicable=False hides it (no readable save)."""
         if not applicable:
-            self.current.setText("")
-            self.current.setVisible(False)
-            return
-        self.current.setVisible(True)
-        if record is None:
-            warn, mute = theme.hex_(theme.WARN), theme.hex_(theme.muted())
-            self.current.setText(
-                f'<span style="color:{warn}">{NOT_BACKED_UP}</span>'
-                f'<span style="color:{mute}"> · press Back up now (Ctrl+B)</span>'
+            self.current.clear_line()
+        elif record is None:
+            self.current.show_line(
+                NOT_BACKED_UP,
+                "press Back up now (Ctrl+B)",
+                color=theme.WARN,
+                tooltip="No backup has the same save files as the save on disk.",
             )
-            self.current.setToolTip("No backup has the same save files as the save on disk.")
         else:
-            label = f" ({html.escape(record.label)})" if record.label else ""
-            what = local_time(record.created_at) + label
-            self.current.setText(
-                f'<span style="color:{theme.hex_(theme.accent())}; font-weight:600">'
-                f"● Current save matches the backup from {what}</span>"
+            label = f" ({record.label})" if record.label else ""
+            self.current.show_line(
+                f"● Current save matches the backup from {local_time(record.created_at)}{label}",
+                color=theme.accent(),
+                bold=True,
+                tooltip=CURRENT_TOOLTIP,
             )
-            self.current.setToolTip(CURRENT_TOOLTIP)
