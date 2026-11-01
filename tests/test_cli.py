@@ -231,3 +231,35 @@ def test_check_adopt_orphans(env, capsys) -> None:
     code, out, _ = run(capsys, "check", "--adopt-orphans")
     assert code == 0 and f"imported: {bid}" in out and "Imported 1 archive(s)" in out
     assert bid in run(capsys, "list")[1]
+
+
+def test_tweaks(env, capsys) -> None:
+    from saver.es2 import read_scalars
+
+    main_file = env.save_dir / "defaultES2File.txt"
+    make_msc_save(env.save_dir, windshield_broken=True)
+    code, out, _ = run(capsys, "tweaks", "my_summer_car")
+    assert code == 0 and "windshield_broken" in out and " on " in out
+    code, _, err = run(capsys, "tweaks", "my_summer_car", "--set", "windshield_broken=off")
+    assert code == 1 and "without --yes" in err
+    code, _, err = run(capsys, "tweaks", "my_summer_car", "--set", "windshield_broken", "--yes")
+    assert code == 1 and "TWEAK=on|off" in err
+    assert read_scalars(main_file.read_bytes())["WindshieldBroken"] is True
+    code, out, err = run(
+        capsys, "tweaks", "my_summer_car", "--set", "windshield_broken=off", "--yes"
+    )
+    assert code == 0, err
+    assert "Changed windshield_broken=off in defaultES2File.txt" in out
+    assert read_scalars(main_file.read_bytes())["WindshieldBroken"] is False
+    code, out, _ = run(capsys, "list")
+    assert "pre-tweak" in out
+    code, out, _ = run(capsys, "tweaks", "my_summer_car", "--set", "windshield_broken=off", "--yes")
+    assert code == 0 and "Nothing to change" in out
+    code, out, _ = run(capsys, "tweaks", "my_summer_car", "--json")
+    assert json.loads(out)[0]["value"] is False
+
+
+def test_tweaks_refused_while_running(env, capsys, fake_platform) -> None:
+    fake_platform.running = {"mysummercar.exe"}
+    code, _, err = run(capsys, "tweaks", "my_summer_car", "--set", "windshield_broken=off", "--yes")
+    assert code == 2 and "Close My Summer Car" in err

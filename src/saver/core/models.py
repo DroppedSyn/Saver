@@ -17,6 +17,7 @@ LEGACY_BACKUP_ID_RE = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{6}$")
 class BackupKind(StrEnum):
     MANUAL = "manual"
     PRE_RESTORE = "pre_restore"
+    PRE_TWEAK = "pre_tweak"
 
 
 class RetentionState(StrEnum):
@@ -36,6 +37,7 @@ class EventType(StrEnum):
     EDIT = "edit"
     INTEGRITY = "integrity"
     ADOPT = "adopt"
+    TWEAK = "tweak"
 
 
 def _pop_extra(d: dict, known: Iterable[str]) -> dict:
