@@ -93,7 +93,9 @@ sys.exit(app.exec())
 - Call `theme.apply_soft_selection(view)` on item views for calm selection colours.
 - Use one `primary` action per window (`fill_toolbar(…, primary="…")`).
 
-## Extracting to its own package
+## Using it in an app
 
-Copy `src/uikit/` into a new repo, add a `pyproject.toml` with `dependencies = ["PySide6>=6.10,<7"]`
-and `packages = ["src/uikit"]`, and move `tests/uikit/` along with it.
+uikit lives in its own repo (`ai_core/uikit`). Apps vendor a copy of `src/uikit/` and its tests so
+they stay self-contained; Saver refreshes its copy with `scripts/sync-uikit.sh` (the commit it came
+from is in `src/uikit/VENDORED`). Change uikit in its repo, bump `__version__`, add a CHANGELOG entry,
+commit, then sync into each app.

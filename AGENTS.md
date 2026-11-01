@@ -33,6 +33,9 @@ Other docs: `README.md` (user guide), `plan.md` (the original design contract, p
      `src/saver/module_api.py` and `modules/` never import Qt.
    - `modules/*.py` import only `saver.module_api`, `saver.es2` and the standard library.
    - `src/uikit/` never imports `saver`; core/cli/platform never import `uikit`.
+   - `src/uikit/` and `tests/uikit/test_uikit_*.py` are a **vendored copy** of the uikit repo
+     (`../uikit`). Never edit them here: change uikit in its repo (its own venv: `./setup.sh`), bump its
+     version + CHANGELOG, commit, then run `scripts/sync-uikit.sh` in Saver and commit the result.
 5. **Dependencies:** runtime is `PySide6` only; dev is `pytest`, `pytest-qt`, `ruff`. Adding anything
    needs the user's OK and a note in `plan.md` §18.
 6. **Git:** work on a branch (`feat-…`, `fix-…`, `module-<game>`, or `phase-NN-…` for planned phases),
@@ -90,7 +93,7 @@ modules/*.py  ──►  saver.module_api (+ saver.es2)   (loaded by file path a
 | `src/saver/platform/linux.py` | `/proc` process detection (handles Wine paths like `Z:\...\game.exe`), `xdg-open` |
 | `src/saver/cli.py` | argparse CLI; exit codes 0/1/2/3 |
 | `src/saver/ui/main_window.py` | Composition only; components: `games_panel`, `header_panel`, `filter_bar`, `backups_view`, `details_pane`, `actions_controller`, `flows`, `notices`, `dialogs/` |
-| `src/uikit/` | App-independent PySide6 kit (theme, workers, actions, widgets…), see its README |
+| `src/uikit/` | Vendored app-independent PySide6 kit (theme, workers, actions, widgets, dialogs…) from the `../uikit` repo; see its README and `VENDORED` (source commit) |
 
 ### 3.2 Data on disk (`data/`, never committed)
 
@@ -356,7 +359,7 @@ Paste the summary into the commit message body. If numbers look implausible, not
   existing modules fail validation) and is the user's decision.
 - **GUI:** add behaviour as a flow (`ui/flows.py`) or component, keep `MainWindow` as wiring, declare
   actions once in `ui/actions_controller.py`, route message boxes through the prompter. Generic widgets
-  go into `src/uikit/` (no Saver imports). Check the look by rendering offscreen with a Breeze Dark
+  go into uikit (in the `../uikit` repo, then `scripts/sync-uikit.sh`; no Saver imports). Check the look by rendering offscreen with a Breeze Dark
   palette; the user prefers subtle blue accents over large solid fills.
 - **User-facing gates:** for anything the user will feel (restores, UI changes), write a short test
   script in `docs/testing/` (Step / Action / Expected / Result) and ask the user to run it, as in
