@@ -1339,13 +1339,17 @@ class SaverService:
     # ---- settings / modules ------------------------------------------------------------------
 
     def update_settings(self, new: Settings) -> RetentionDecision | None:
-        """Save new settings; re-run retention if keep changed."""
+        """Save new settings; reload modules if the module folders changed; re-run retention
+        if keep changed."""
         with self._mutating():
             old_keep = self.settings.retention.keep
+            old_dirs = self._module_dirs()
             new = new.clone()
             new.save(self._settings_path)
             self.settings = new
             log.info("settings updated")
+        if self._module_dirs() != old_dirs:
+            self.reload_modules()
         if new.retention.keep != old_keep:
             return self.apply_retention()
         return None

@@ -122,10 +122,10 @@ class ActionsController:
                     "view-refresh",
                     SP.SP_BrowserReload,
                     "F5",
-                    "Re-scan save folders and backups",
+                    "Reload game modules and re-scan save folders and backups",
                     enabled_when=idle,
                 ),
-                win.refresh,
+                win.refresh_all,
             ),
             (
                 ActionSpec(
