@@ -20,7 +20,8 @@ Small, app-independent building blocks for PySide6 desktop apps. Extracted from 
 | `uikit.actions` | `ActionSpec` + `ActionRegistry`: declare each action once (text, icon, shortcut, tip, `enabled_when`), then `build_menu_bar`, `fill_toolbar(primary=…)`, `context_menu`, `update()` |
 | `uikit.icons` | `theme_icon(name, fallback, widget)`: desktop theme icon with a QStyle fallback |
 | `uikit.formatting` | `human_size`, `local_time` ("1 Nov 2026, 05:30"), `short_time`, `local_date`, `relative`, `truncate`, `parse_iso` |
-| `uikit.widgets` | `BannerArea`/`Banner` (dismissable tinted notices with ≤2 actions), `SectionTitle`, `PillGroup` (exclusive toggle pills), `EmptyState` (centred message over an item view), `TwoLineDelegate` (dot + bold title + muted subtitle rows) |
+| `uikit.widgets` | `BannerArea`/`Banner` (dismissable tinted notices with ≤2 actions), `SectionTitle`, `PillGroup` (exclusive toggle pills), `EmptyState` (centred message over an item view), `TwoLineDelegate` (dot + bold title + muted subtitle rows), `PathList` (editable folder list with Add…/Remove; you pass the picker), `TitleBar` (big title + muted subtitle), `StatusLine` (one rich line: emphasised text + muted ` · detail`, plain text in, hidden when cleared) |
+| `uikit.dialogs` | `CheckListDialog(title, [CheckItem(key, label, value, description)], heading=, note=, blocked=, ok_text=)`: on/off options; `changes()` returns only flipped keys; `value=None` = unavailable; `blocked` disables everything and shows a warning |
 
 ## Minimal example
 
@@ -92,7 +93,9 @@ sys.exit(app.exec())
 - Call `theme.apply_soft_selection(view)` on item views for calm selection colours.
 - Use one `primary` action per window (`fill_toolbar(…, primary="…")`).
 
-## Extracting to its own package
+## Using it in an app
 
-Copy `src/uikit/` into a new repo, add a `pyproject.toml` with `dependencies = ["PySide6>=6.10,<7"]`
-and `packages = ["src/uikit"]`, and move `tests/uikit/` along with it.
+uikit lives in its own repo (`ai_core/uikit`). Apps vendor a copy of `src/uikit/` and its tests so
+they stay self-contained; Saver refreshes its copy with `scripts/sync-uikit.sh` (the commit it came
+from is in `src/uikit/VENDORED`). Change uikit in its repo, bump `__version__`, add a CHANGELOG entry,
+commit, then sync into each app.

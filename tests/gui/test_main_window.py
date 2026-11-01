@@ -352,7 +352,7 @@ def test_backups_left_header(make_window, svc, env) -> None:
     w = make_window()
     line = w.header.left_line
     # 3 unstarred of keep=10; the starred one doesn't count
-    assert not line.isHidden() and "Backups left: <b>7</b>" in line.text()
+    assert not line.isHidden() and plain(line).startswith("Backups left: 7 · then")
     assert "10 unstarred" in line.toolTip() and "60 days" in line.toolTip()
     by_id = {
         w.backups.proxy.index(r, 0).data(ID_ROLE): r for r in range(w.backups.proxy.rowCount())
@@ -366,7 +366,7 @@ def test_backups_left_header(make_window, svc, env) -> None:
     by_id = {
         w.backups.proxy.index(r, 0).data(ID_ROLE): r for r in range(w.backups.proxy.rowCount())
     }
-    assert "<b>0</b>" in line.text() and "each new backup marks" in line.text()
+    assert plain(line).startswith("Backups left: 0 · each new backup marks")
     assert _cell(w, by_id[ids[0]], C_RET).startswith("Deletes ")
     w.header.show_nothing()
     assert line.isHidden()

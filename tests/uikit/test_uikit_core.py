@@ -78,6 +78,7 @@ def test_theme_colors_follow_palette(qapp) -> None:
 def test_apply_app_theme_font(qapp, tmp_path, monkeypatch) -> None:
     old = qapp.font()
     try:
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))  # self-contained: no real kdeglobals
         cfg = tmp_path / "home" / ".config"
         cfg.mkdir(parents=True, exist_ok=True)
         (cfg / "kdeglobals").write_text("[General]\nfont=DejaVu Sans,11,-1,5,400,0,0,0,0,0\n")

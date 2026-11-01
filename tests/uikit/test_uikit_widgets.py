@@ -163,3 +163,71 @@ def test_action_registry(qtbot) -> None:
         tb.widgetForAction(reg["plain"]).toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
     )
     assert not theme_icon("go-next", QStyle.StandardPixmap.SP_ArrowRight, win).isNull()
+
+
+def test_path_list(qtbot) -> None:
+    from uikit.widgets import PathList
+
+    picks = ["/a", None, "/a", "/b"]
+    p = PathList(["/x"], lambda: picks.pop(0))
+    qtbot.addWidget(p)
+    seen = []
+    p.changed.connect(lambda: seen.append(1))
+    for _ in range(4):
+        p.add_button.click()
+    assert p.values() == ["/x", "/a", "/b"] and len(seen) == 2  # None and duplicate ignored
+    p.list.setCurrentRow(0)
+    p.remove_button.click()
+    assert p.values() == ["/a", "/b"] and len(seen) == 3
+    p.list.clearSelection()
+    p.remove_button.click()  # nothing selected: no change, no signal
+    assert len(seen) == 3
+
+
+def test_title_bar_and_status_line(qtbot) -> None:
+    from PySide6.QtGui import QTextDocumentFragment
+
+    from uikit import theme
+    from uikit.widgets import StatusLine, TitleBar
+
+    t = TitleBar()
+    qtbot.addWidget(t)
+    t.set_text("Game", "slot 1")
+    assert (t.title.text(), t.subtitle.text()) == ("Game", "slot 1")
+    assert t.title.font().bold() or t.title.font().weight() >= 600
+
+    s = StatusLine()
+    qtbot.addWidget(s)
+    assert s.isHidden()
+    s.show_line("Left: <3>", "more info", color=theme.WARN, bold=True, tooltip="tip")
+    plain = QTextDocumentFragment.fromHtml(s.text()).toPlainText()
+    assert plain == "Left: <3> · more info" and "&lt;3&gt;" in s.text()
+    assert "font-weight:600" in s.text() and s.toolTip() == "tip" and not s.isHidden()
+    s.clear_line()
+    assert s.isHidden() and s.text() == "" and s.toolTip() == ""
+
+
+def test_check_list_dialog(qtbot) -> None:
+    from uikit.dialogs import CheckItem, CheckListDialog
+
+    items = [
+        CheckItem("a", "Alpha", True, "first"),
+        CheckItem("b", "Beta", False),
+        CheckItem("c", "Gamma", None),
+    ]
+    d = CheckListDialog("T", items, heading="Options", note="a note", ok_text="Go")
+    qtbot.addWidget(d)
+    assert d.ok_button.text() == "Go" and not d.ok_button.isEnabled() and d.changes() == {}
+    assert not d.note_label.isHidden() and d.blocked_label.isHidden()
+    assert not d.boxes["c"].isEnabled() and "(not available)" in d.boxes["c"].text()
+    d.boxes["b"].setChecked(True)
+    assert d.changes() == {"b": True} and d.ok_button.isEnabled()
+    d.boxes["c"].setChecked(True)  # unavailable items never count
+    assert d.changes() == {"b": True}
+
+    blocked = CheckListDialog("T", items, blocked="Close the app first.")
+    qtbot.addWidget(blocked)
+    assert blocked.note_label.isHidden() and not blocked.blocked_label.isHidden()
+    assert blocked.blocked_label.text() == "⚠ Close the app first."
+    assert not any(b.isEnabled() for b in blocked.boxes.values())
+    assert not blocked.ok_button.isEnabled()
