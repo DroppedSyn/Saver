@@ -1674,7 +1674,7 @@ the pre-refactor look; `MainWindow` is a thin composition.
 ### P13: Polish and release · branch `phase-13-polish` · needs Gate D2 · ends at 🧑 **Gate E**
 - [x] **T13.1** `adopt_orphans` (§11.10) + `./saver check --adopt-orphans` + a GUI integrity banner
   ("N untracked archives found · Import").
-- [ ] **T13.2** README: install, run, CLI reference, writing a module (a complete minimal example module),
+- [x] **T13.2** README: install, run, CLI reference, writing a module (a complete minimal example module),
   data folder layout, backing up the backups (copy `data/`), troubleshooting (lock file, ledger recovery,
   Steam Cloud), and the rules "never `git clean -x`" and "always the venv".
 - [x] **T13.3** `modules/_TEMPLATE.py.txt`: a commented template for new modules (the `.txt` suffix keeps it
