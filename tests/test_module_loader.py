@@ -90,3 +90,38 @@ def test_reload_picks_up_edits_and_removals(tmp_path: Path) -> None:
     r = load_modules([d])
     assert "good_game" not in r.modules
     assert not any(n.endswith("_good") for n in sys.modules)
+
+
+def test_template_module_loads(tmp_path: Path) -> None:
+    """modules/_TEMPLATE.py.txt, copied to .py, must load and locate cleanly."""
+    from tests.conftest import REPO
+
+    d = tmp_path / "mods"
+    d.mkdir()
+    (d / "my_game.py").write_text((REPO / "modules" / "_TEMPLATE.py.txt").read_text())
+    r = load_modules([d])
+    assert r.errors == []
+    mod = r.modules["my_game"].module
+
+    class Ctx:
+        log = None
+
+        def override_save_dir(self, mid):
+            return tmp_path / "save"
+
+        def proton_user_dir(self, app_id):
+            return None
+
+    (tmp_path / "save").mkdir()
+    (tmp_path / "save" / "savegame.dat").write_bytes(b"x" * 10)
+    [loc] = mod.locate(Ctx())
+    assert loc.path == tmp_path / "save"
+    assert mod.extract_metadata(loc.path, Ctx())["save_size"].display == "10 bytes"
+    assert mod.validate(loc.path, Ctx()) == []
+
+
+def test_template_is_not_loaded_from_modules_dir() -> None:
+    from tests.conftest import REPO
+
+    r = load_modules([REPO / "modules"])
+    assert set(r.modules) == {"my_summer_car"} and r.errors == []

@@ -398,17 +398,25 @@ def _cmd_retention(svc: SaverService, a: argparse.Namespace) -> int:
 
 
 def _cmd_check(svc: SaverService, a: argparse.Namespace) -> int:
-    if a.adopt_orphans:
-        _err("error", "--adopt-orphans is not available yet (planned for v1.0)")
-        return EXIT_USER
     rep = svc.integrity_check(clean=True)
     print(f"{len(svc.backups())} backups in the ledger.")
     for bid in rep.missing_archives:
         print(f"missing archive: {bid}")
-    for o in rep.orphans:
-        print(f"untracked archive: {o}")
+    if not a.adopt_orphans:
+        for o in rep.orphans:
+            print(f"untracked archive: {o}")
+        if rep.orphans:
+            print("hint: run 'saver check --adopt-orphans' to import untracked archives")
     if rep.cleaned_tmp:
         print(f"cleaned {rep.cleaned_tmp} temporary item(s)")
+    if a.adopt_orphans:
+        adopt = svc.adopt_orphans()
+        for bid in adopt.adopted:
+            print(f"imported: {bid}")
+        for path, reason in adopt.problems:
+            print(f"skipped: {path}: {reason}")
+        print(f"Imported {len(adopt.adopted)} archive(s); skipped {len(adopt.problems)}.")
+        return EXIT_FAILED if adopt.problems and not adopt.adopted else EXIT_OK
     if not rep.found_anything:
         print("All archives present; nothing to clean.")
     return EXIT_OK

@@ -1672,17 +1672,17 @@ the pre-refactor look; `MainWindow` is a thin composition.
 ---
 
 ### P13: Polish and release · branch `phase-13-polish` · needs Gate D2 · ends at 🧑 **Gate E**
-- [ ] **T13.1** `adopt_orphans` (§11.10) + `./saver check --adopt-orphans` + a GUI integrity banner
+- [x] **T13.1** `adopt_orphans` (§11.10) + `./saver check --adopt-orphans` + a GUI integrity banner
   ("N untracked archives found · Import").
-- [ ] **T13.2** README: install, run, CLI reference, writing a module (a complete minimal example module),
+- [x] **T13.2** README: install, run, CLI reference, writing a module (a complete minimal example module),
   data folder layout, backing up the backups (copy `data/`), troubleshooting (lock file, ledger recovery,
   Steam Cloud), and the rules "never `git clean -x`" and "always the venv".
-- [ ] **T13.3** `modules/_TEMPLATE.py.txt`: a commented template for new modules (the `.txt` suffix keeps it
+- [x] **T13.3** `modules/_TEMPLATE.py.txt`: a commented template for new modules (the `.txt` suffix keeps it
   from being loaded).
-- [ ] **T13.4** Error-message pass: every `SaverError` raised has a clear message, and a hint where actionable.
-- [ ] **T13.5** Log review: one INFO line per operation, no noise, no contents.
-- [ ] **T13.6** `installer.sh --check` green, `.venv/bin/pytest -m "slow or not slow"` green.
-- [ ] **T13.7** Version 1.0.0. Tag `v1.0.0` **after** Gate E passes.
+- [x] **T13.4** Error-message pass: every `SaverError` raised has a clear message, and a hint where actionable.
+- [x] **T13.5** Log review: one INFO line per operation, no noise, no contents.
+- [x] **T13.6** `installer.sh --check` green, `.venv/bin/pytest -m "slow or not slow"` green.
+- [x] **T13.7** Version 1.0.0. Tag `v1.0.0` **after** Gate E passes.
 
 **🧑 Gate E: "Release sign-off"** (`docs/testing/GATE-E.md`)
 | # | Action | Expected |
@@ -1712,7 +1712,7 @@ the pre-refactor look; `MainWindow` is a thin composition.
 | P11 | ☑ | ☑ | C | ☑ 2026-11-01 |
 | P12 | ☑ | ☑ | D | ☑ 2026-11-01 |
 | P12b | ☑ | ☑ | D2 | ☑ 2026-11-01 |
-| P13 | ☐ | ☐ | E | ☐ ____ |
+| P13 | ☑ | ☑ | E | ☑ 2026-11-01 |
 
 ---
 
@@ -1859,3 +1859,10 @@ the pre-refactor look; `MainWindow` is a thin composition.
   (file mtimes, random backup id, ±1 digit of an archive size). One new-test segfault (painting on a
   temporary QImage) was a test bug, fixed.
 - 2026-11-01 · Gate D2 · Passed. Leftover from Gate D step D8 (fake `msc_copy` module) removed from /tmp; the stale `/tmp/mods` entry in the user's settings is left for the user to remove (agents don't edit `data/`). A missing extra module folder is skipped with a log warning, no error banner.
+- 2026-11-01 · P13 · `adopt_orphans()` returns an `AdoptReport(adopted, problems)` rather than a bare
+  `list[str]`, so the CLI/GUI can say what was skipped and why. Each orphan is re-validated
+  (`ledger.validate_record`, now public) and `verify_archive`ed before adoption. Adopted records come back
+  unstarred/active; `archive_size` is taken from the file (the manifest doesn't carry it, see P07 note).
+  CLI: `check --adopt-orphans` (exit 2 only if everything failed). GUI: the "N untracked archive(s) found"
+  startup banner has an **Import** button.
+- 2026-11-01 · Gate E · Passed. Merged P13 and tagged `v1.0.0`. v1 is complete.

@@ -127,7 +127,7 @@ def test_zero_files(env, fake_platform) -> None:
             "module_overrides": {"raises_in_metadata": {"save_dir": str(empty)}},
         }
     )[0].save(env.data / "settings.json")
-    with env.open() as svc, pytest.raises(StorageError, match="nothing to back up"):
+    with env.open() as svc, pytest.raises(StorageError, match="Nothing to back up"):
         svc.create_backup("raises_in_metadata")
 
 
@@ -460,3 +460,70 @@ def test_current_backup_id(svc, env) -> None:
     assert svc.current_backup_id("nope", "default") is None
     shutil.rmtree(env.save_dir)
     assert svc.current_backup_id("my_summer_car", "default") is None
+
+
+def test_adopt_orphans(svc, env) -> None:
+    from saver.core.ledger import Ledger
+
+    a = svc.create_backup("my_summer_car", label="keep me", star=True).record
+    env.clock.advance(minutes=1)
+    make_msc_save(env.save_dir, money=9.0)
+    b = svc.create_backup("my_summer_car", label="lost").record
+    # Simulate a lost ledger entry: drop b from the ledger, keep its archive.
+    svc.ledger.remove(b.id)
+    svc._save_ledger()
+    assert svc.integrity_check(clean=False).orphans == [b.archive]
+    # A broken file and a damaged archive are reported, never deleted.
+    junk = env.data / "backups/my_summer_car/default/junk.tar.zst"
+    junk.write_bytes(b"not an archive")
+    rep = svc.adopt_orphans()
+    assert rep.adopted == [b.id]
+    assert [p for p, _ in rep.problems] == ["backups/my_summer_car/default/junk.tar.zst"]
+    assert junk.exists()
+    got = svc.get(b.id)
+    assert (got.label, got.starred, got.is_marked) == ("lost", False, False)
+    assert got.archive_size == (env.data / b.archive).stat().st_size
+    assert got.content_hash == b.content_hash and got.files == b.files
+    assert svc.ledger.events[-1].type == EventType.ADOPT
+    assert svc.ledger.events[-1].details == {"archive": b.archive}
+    assert Ledger.load(env.data / "ledger.json")[0].has(b.id)  # persisted
+    assert svc.get(a.id).starred
+    again = svc.adopt_orphans()
+    assert again.adopted == [] and len(again.problems) == 1  # only the junk remains
+
+
+def test_adopt_rejects_damaged_and_duplicates(svc, env) -> None:
+    import shutil as sh
+
+    r = svc.create_backup("my_summer_car").record
+    arc = env.data / r.archive
+    dup = arc.with_name("copy.tar.zst")
+    sh.copy(arc, dup)  # same manifest id as an existing record
+    rep = svc.adopt_orphans()
+    assert rep.adopted == [] and "already in the ledger" in rep.problems[0][1]
+    dup.unlink()
+    svc.ledger.remove(r.id)
+    svc._save_ledger()
+    data = bytearray(arc.read_bytes())
+    data[len(data) // 2] ^= 0xFF
+    arc.write_bytes(bytes(data))
+    rep = svc.adopt_orphans()
+    assert rep.adopted == [] and rep.problems
+    assert arc.exists()
+
+
+def test_adopt_runs_retention(svc, env) -> None:
+    ids = []
+    for _ in range(3):
+        ids.append(svc.create_backup("my_summer_car", allow_duplicate=True).record.id)
+        env.clock.advance(minutes=1)
+    s = svc.settings.clone()
+    s.retention.keep = 2
+    svc.update_settings(s)
+    oldest = svc.get(ids[0])
+    svc.ledger.remove(oldest.id)
+    svc._save_ledger()
+    svc.apply_retention()
+    assert not any(r.is_marked for r in svc.backups())
+    svc.adopt_orphans()
+    assert svc.get(oldest.id).is_marked  # beyond keep=2 again

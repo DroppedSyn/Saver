@@ -1,0 +1,77 @@
+"""Template for a Saver game module.
+
+HOW TO USE
+  1. Copy this file to modules/<your_game>.py (the .txt suffix keeps this template from loading).
+  2. Fill in the class attributes and locate(). Everything else is optional.
+  3. In Saver: Settings → Modules → Reload modules (or restart Saver). Your game appears in the list.
+     If it doesn't, the Modules tab (and the banner) tell you why.
+
+RULES
+  - Import only `saver.module_api` (and `saver.es2` for Easy Save 2 games) plus the standard library.
+  - Never write to the save folder. Saver only reads it, except when the user restores.
+  - extract_metadata() runs on a private snapshot copy and may raise; Saver catches and records it.
+"""
+
+from pathlib import Path
+
+from saver.module_api import FileSpec, GameModule, HostContext, MetaField, SaveLocation
+
+
+class MyGame(GameModule):
+    # Unique slug: lowercase letters, digits, '_' or '-', at most 40 characters.
+    id = "my_game"
+    # Shown in the games list.
+    display_name = "My Game"
+    # Your module's own version; bump it when you change the module.
+    version = "1.0.0"
+    # Steam app id (optional). Lets you use ctx.proton_user_dir(app_id) below.
+    steam_app_id = 123456
+    # Executable names that mean "the game is running" (restores are blocked while it runs).
+    process_names = ("mygame.exe",)
+
+    # Which files to back up. The FIRST matching pattern claims a file, so put specific
+    # patterns first and a catch-all "*" last. "*" stays in the save folder itself; use
+    # "**/..." patterns to include sub-folders.
+    #   role:            "save" | "progress" | "settings" | "other" (shown in the UI)
+    #   required:        backups fail if nothing matches (use for the essential save file)
+    #   restore_default: ticked by default in the restore dialog
+    include = (
+        FileSpec("savegame.dat", role="save", required=True, description="Main save"),
+        FileSpec("settings.ini", role="settings", restore_default=False),
+        FileSpec("*", role="other", restore_default=False, description="Anything else"),
+    )
+    # Files never to back up (fnmatch patterns on the relative path).
+    exclude = ("steam_autocloud.vdf", "*.tmp")
+
+    def locate(self, ctx: HostContext) -> list[SaveLocation]:
+        """Where the saves live. Return [] if the game isn't installed."""
+        # 1) Respect a user override from Settings → Steam.
+        override = ctx.override_save_dir(self.id)
+        if override:
+            return [SaveLocation("default", override, "Custom path (override)")]
+        # 2) A Proton game: the save folder inside the game's Wine prefix.
+        user = ctx.proton_user_dir(self.steam_app_id)
+        if user is None:
+            return []
+        return [SaveLocation("default", user / "AppData/LocalLow/Studio/My Game", "Proton prefix")]
+        # A native Linux game might instead use something like:
+        #   return [SaveLocation("default", Path.home() / ".local/share/MyGame", "Native")]
+        # Several save slots? Return one SaveLocation per slot (location ids "slot1", "slot2", …).
+
+    def extract_metadata(self, save_dir: Path, ctx: HostContext) -> dict[str, MetaField]:
+        """Optional: a few facts shown in the backup list/details (best effort)."""
+        main = save_dir / "savegame.dat"
+        if not main.is_file():
+            return {}
+        size = main.stat().st_size
+        return {"save_size": MetaField("Save size", size, f"{size:,} bytes")}
+
+    def validate(self, save_dir: Path, ctx: HostContext) -> list[str]:
+        """Optional: warnings about the live save folder (shown in the header)."""
+        if not (save_dir / "savegame.dat").exists():
+            return ["No save file yet (start a game first?)"]
+        return []
+
+    def restore_notices(self, save_dir: Path, ctx: HostContext) -> list[str]:
+        """Optional: extra warnings in the restore dialog."""
+        return ["Quit the game completely before restoring."]

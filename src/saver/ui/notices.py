@@ -7,17 +7,30 @@ from saver.core.engine import Notice, SaverService
 from uikit.prompt import Prompter
 from uikit.widgets import BannerArea
 
+ADOPT_KEY = "startup-adopt"
 
-def show_startup(area: BannerArea, notices: list[Notice], prompter: Prompter) -> None:
-    """One banner per startup notice (retention is shown live instead)."""
+
+def show_startup(
+    area: BannerArea,
+    notices: list[Notice],
+    prompter: Prompter,
+    on_import: Callable[[], None] | None = None,
+) -> None:
+    """One banner per startup notice (retention is shown live instead).
+
+    The 'untracked archives' notice gets an Import button (on_import) next to Details.
+    """
     for i, n in enumerate(notices):
         if n.action == "retention":
             continue
         actions = []
+        if n.action == "adopt" and on_import is not None:
+            actions.append(("Import", on_import))
         if n.details:
             text = "\n".join(n.details)
             actions.append(("Details", lambda t=n.text, d=text: prompter.message("info", t, d)))
-        area.set(f"startup-{i}-{n.action}", n.level, n.text, actions)
+        key = ADOPT_KEY if n.action == "adopt" else f"startup-{i}-{n.action}"
+        area.set(key, n.level, n.text, actions)
 
 
 def update_retention(

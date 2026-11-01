@@ -146,8 +146,9 @@ def test_integrity_failure_aborts(svc, env) -> None:
     arc.write_bytes(bytes(data))
     before = _state(env.save_dir)
     n = len(svc.backups())
-    with pytest.raises(IntegrityError):
+    with pytest.raises(IntegrityError) as ei:
         svc.restore(old.id, DEFAULTS, backup_current=True)
+    assert "Use another backup" in (ei.value.hint or "")
     assert _state(env.save_dir) == before
     assert len(svc.backups()) == n  # no pre-restore made
 

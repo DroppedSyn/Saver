@@ -12,7 +12,13 @@ from typing import Any
 
 from PySide6.QtWidgets import QDialog, QWidget
 
-from saver.core.engine import BackupResult, LocationStatus, RestoreResult, SaverService
+from saver.core.engine import (
+    AdoptReport,
+    BackupResult,
+    LocationStatus,
+    RestoreResult,
+    SaverService,
+)
 from saver.core.errors import RestoreError, SaverError
 from saver.core.models import BackupRecord
 from saver.ui.dialogs.backup_dialog import BackupDialog
@@ -296,12 +302,44 @@ class EditFlow:
         return True
 
 
+class AdoptFlow:
+    """Import untracked archives (orphans) back into the ledger."""
+
+    def __init__(self, host: FlowHost, on_done: Callable[[], None]) -> None:
+        self.host = host
+        self.on_done = on_done
+
+    def run(self) -> None:
+        """Adopt in the background and report what happened."""
+        h = self.host
+        if h.is_busy():
+            return
+
+        def done(rep: AdoptReport) -> None:
+            lines = [f"Imported {len(rep.adopted)} backup(s)."]
+            if rep.problems:
+                lines.append("Skipped (left untouched):")
+                lines += [f"• {path}: {reason}" for path, reason in rep.problems]
+            self.on_done()
+            h.changed(None, lines[0])
+            kind = "warning" if rep.problems else "info"
+            h.prompter.message(kind, "Import untracked archives", "\n".join(lines))
+
+        h.run(h.service.adopt_orphans, on_done=done, busy_text="Importing archives…")
+
+
 class Flows:
     """All flows for one window."""
 
-    def __init__(self, host: FlowHost, on_settings_applied: Callable[[], None]) -> None:
+    def __init__(
+        self,
+        host: FlowHost,
+        on_settings_applied: Callable[[], None],
+        on_adopted: Callable[[], None] = lambda: None,
+    ) -> None:
         self.backup = BackupFlow(host)
         self.restore = RestoreFlow(host)
         self.delete = DeleteFlow(host)
         self.settings = SettingsFlow(host, on_settings_applied)
         self.edit = EditFlow(host)
+        self.adopt = AdoptFlow(host, on_adopted)
