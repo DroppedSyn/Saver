@@ -1677,7 +1677,7 @@ the pre-refactor look; `MainWindow` is a thin composition.
 - [ ] **T13.2** README: install, run, CLI reference, writing a module (a complete minimal example module),
   data folder layout, backing up the backups (copy `data/`), troubleshooting (lock file, ledger recovery,
   Steam Cloud), and the rules "never `git clean -x`" and "always the venv".
-- [ ] **T13.3** `modules/_TEMPLATE.py.txt`: a commented template for new modules (the `.txt` suffix keeps it
+- [x] **T13.3** `modules/_TEMPLATE.py.txt`: a commented template for new modules (the `.txt` suffix keeps it
   from being loaded).
 - [ ] **T13.4** Error-message pass: every `SaverError` raised has a clear message, and a hint where actionable.
 - [ ] **T13.5** Log review: one INFO line per operation, no noise, no contents.
