@@ -337,9 +337,12 @@ def test_about(make_window) -> None:
     assert w.messages[-1][1] == "About Saver" and saver.__version__ in w.messages[-1][2]
 
 
-def test_backups_left_column(make_window, svc, env) -> None:
-    from saver.ui.backup_table import C_LEFT
+def test_backups_left_header(make_window, svc, env) -> None:
+    from PySide6.QtCore import Qt
 
+    from saver.ui.backup_table import COLS
+
+    assert "Backups left" not in COLS
     ids = []
     for i in range(4):
         ids.append(
@@ -347,18 +350,15 @@ def test_backups_left_column(make_window, svc, env) -> None:
         )
         env.clock.advance(minutes=1)
     w = make_window()
+    line = w.header.left_line
+    # 3 unstarred of keep=10; the starred one doesn't count
+    assert not line.isHidden() and "Backups left: <b>7</b>" in line.text()
+    assert "10 unstarred" in line.toolTip() and "60 days" in line.toolTip()
     by_id = {
         w.backups.proxy.index(r, 0).data(ID_ROLE): r for r in range(w.backups.proxy.rowCount())
     }
-    left = {bid: _cell(w, by_id[bid], C_LEFT) for bid in ids}
-    ret = {bid: _cell(w, by_id[bid], C_RET) for bid in ids}
-    # newest unstarred needs 10 more backups; the starred one is excluded from the count
-    assert left == {ids[3]: "10", ids[2]: "9", ids[1]: "", ids[0]: "8"}
-    assert ret == {ids[3]: "Safe", ids[2]: "Safe", ids[1]: "Kept forever", ids[0]: "Safe"}
-    from PySide6.QtCore import Qt
-
-    tip = w.backups.proxy.index(by_id[ids[0]], C_LEFT).data(Qt.ItemDataRole.ToolTipRole)
-    assert "after 8 more backup(s)" in tip and "60 days" in tip
+    tip = w.backups.proxy.index(by_id[ids[0]], C_RET).data(Qt.ItemDataRole.ToolTipRole)
+    assert "newest 10 unstarred" in tip
     s2 = svc.settings.clone()
     s2.retention.keep = 2
     svc.update_settings(s2)
@@ -366,9 +366,20 @@ def test_backups_left_column(make_window, svc, env) -> None:
     by_id = {
         w.backups.proxy.index(r, 0).data(ID_ROLE): r for r in range(w.backups.proxy.rowCount())
     }
-    assert _cell(w, by_id[ids[0]], C_LEFT) == ""  # now marked
+    assert "<b>0</b>" in line.text() and "each new backup marks" in line.text()
     assert _cell(w, by_id[ids[0]], C_RET).startswith("Deletes ")
-    assert _cell(w, by_id[ids[3]], C_LEFT) == "2"
+    w.header.show_nothing()
+    assert line.isHidden()
+
+
+def test_backups_left_count() -> None:
+    from saver.ui.backup_table import backups_left
+    from tests.builders.records import make_record
+
+    recs = [make_record(i, starred=(i == 0)) for i in range(4)]
+    assert backups_left(recs, 10) == 7
+    assert backups_left(recs, 2) == 0
+    assert backups_left([], 10) == 10
 
 
 def test_marked_filter_button_label(make_window) -> None:

@@ -45,12 +45,13 @@ the app is open, command-line commands are refused (exit code 3).
 
 - **Games** (left): every game a module found, with its backup count. A grey/orange "Save folder not
   found" row means the save folder couldn't be located; double-click it to set a path in Settings → Steam.
-- **Header**: the save folder, its size, when the game last saved, and whether the current save is
-  backed up (**● Current save matches …** or **○ Current save isn't backed up yet**).
+- **Header**: the save folder, its size, when the game last saved, **Backups left** (how many more
+  backups fit before each new one marks the oldest unstarred backup for deletion; starred ones don't
+  count), and whether the current save is backed up (**● Current save matches …** or
+  **○ Current save isn't backed up yet**).
 - **Backups table**: newest first. Click **☆** to star a backup (*kept forever*). **Retention** shows
-  *Safe*, *Kept forever* or *Deletes 30 Dec 2026*; **Backups left** shows how many more backups until
-  that one is marked for deletion. Filter with **All / ★ Starred / Marked for deletion** or search labels
-  and notes.
+  *Safe*, *Kept forever* or *Deletes 30 Dec 2026*. Filter with **All / ★ Starred / Marked for
+  deletion** or search labels and notes.
 - **Details** (bottom): files, game info, and an editable label and notes (saved when you click away).
 - **Right-click** a backup for Restore, Star, Edit label, Open backups folder and Delete.
 - **Save tweaks…** (header button, only for games whose module offers tweaks): checkboxes that change
