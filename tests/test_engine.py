@@ -364,13 +364,25 @@ def test_settings_update_and_reload(svc, env) -> None:
     assert Settings.load(env.data / "settings.json")[0].compression.level == 3
     mods = stage_modules(env.tmp / "mods", "good", "wrong_api")
     s.extra_module_dirs = [str(mods)]
-    svc.update_settings(s)
+    svc.update_settings(s)  # changed module folders → reloaded without an explicit call
+    assert {m.id for m in svc.modules()} == {"my_summer_car", "good_game"}
     rep = svc.reload_modules()
     assert set(rep.modules) == {"my_summer_car", "good_game"}
     assert [p.name for p, _ in svc.load_errors()] == ["wrong_api.py"]
     assert svc.locations("good_game") == []  # no prefix for app 111 in the fake steam
     (mods / "good.py").unlink()
     svc.reload_modules()
+    assert [m.id for m in svc.modules()] == ["my_summer_car"]
+
+
+def test_removing_module_folder_unloads_its_modules(svc, env) -> None:
+    mods = stage_modules(env.tmp / "mods", "good")
+    s = svc.settings.clone()
+    s.extra_module_dirs = [str(mods)]
+    svc.update_settings(s)
+    assert "good_game" in {m.id for m in svc.modules()}
+    s.extra_module_dirs = []
+    svc.update_settings(s)
     assert [m.id for m in svc.modules()] == ["my_summer_car"]
 
 

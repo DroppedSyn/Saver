@@ -382,6 +382,43 @@ def test_backups_left_count() -> None:
     assert backups_left([], 10) == 10
 
 
+def _game_ids(w) -> set[str]:
+    return {r.module_id for r in w.games.model.rows}
+
+
+def test_refresh_action_reloads_modules(make_window, svc, env) -> None:
+    from tests.builders.modules import stage_modules
+
+    mods = stage_modules(env.tmp / "mods", "good")
+    s = svc.settings.clone()
+    s.extra_module_dirs = [str(mods)]
+    svc.update_settings(s)
+    w = make_window()
+    assert _game_ids(w) == {"my_summer_car", "good_game"}
+    (mods / "good.py").unlink()
+    w.actions["refresh"].trigger()
+    assert _game_ids(w) == {"my_summer_car"}
+    stage_modules(mods, "good", "wrong_api")
+    w.actions["refresh"].trigger()
+    assert _game_ids(w) == {"my_summer_car", "good_game"}
+    assert "module-errors" in w.banners.visible_keys()
+
+
+def test_removing_module_folder_in_settings_updates_games(make_window, svc, env) -> None:
+    from tests.builders.modules import stage_modules
+
+    mods = stage_modules(env.tmp / "mods", "good")
+    s = svc.settings.clone()
+    s.extra_module_dirs = [str(mods)]
+    svc.update_settings(s)
+    w = make_window()
+    assert "good_game" in _game_ids(w)
+    s.extra_module_dirs = []
+    svc.update_settings(s)  # what the dialog's OK does
+    w.after_settings()
+    assert _game_ids(w) == {"my_summer_car"}
+
+
 def test_marked_filter_button_label(make_window) -> None:
     w = make_window()
     assert w.filters.pills.buttons[FILTER_MARKED].text() == "Marked for deletion"

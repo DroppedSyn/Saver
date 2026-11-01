@@ -65,7 +65,7 @@ the app is open, command-line commands are refused (exit code 3).
 | Ctrl+T | Save tweaks for the selected game |
 | F2 | Edit the selected backup's label |
 | Del | Delete the selection |
-| F5 | Refresh |
+| F5 | Refresh (also reloads game modules) |
 | Ctrl+1 / 2 / 3 | Show all / starred / marked for deletion |
 | Ctrl+, | Settings |
 
@@ -133,7 +133,8 @@ and (optionally) what to read from them. Start from the commented template:
 cp modules/_TEMPLATE.py.txt modules/my_game.py
 ```
 
-Then edit it and press **Settings → Modules → Reload modules** (or restart Saver). If the file has a
+Then edit it and press **Refresh** (F5) or **Settings → Modules → Reload modules** (or restart
+Saver). Adding or removing a module folder in Settings takes effect when you press OK. If the file has a
 problem, Saver shows the exact error in a banner and in the Modules tab; it never crashes because of a
 module.
 

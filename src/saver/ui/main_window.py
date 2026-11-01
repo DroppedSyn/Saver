@@ -191,6 +191,18 @@ class MainWindow(QMainWindow):
         self.games.set_rows(build_rows(self.service), keep)
         self.refresh_banners()
 
+    def refresh_all(self) -> None:
+        """The Refresh action: re-import module files, then re-read games, saves and backups."""
+        try:
+            self.service.reload_modules()
+        except SaverError as e:
+            self.show_error(e)
+            return
+        self.refresh()
+        self.reload_current()
+        notices.update_module_errors(self.banners, self.service.load_errors(), self.prompter)
+        self.set_status("Refreshed")
+
     def reload_current(self) -> None:
         """Re-read the selected game's location (files, sizes) and its backups."""
         self._set_current(self.current_row)
