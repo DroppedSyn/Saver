@@ -231,4 +231,5 @@ there.
 Layout: `src/saver/core` (storage, ledger, retention, engine, no Qt), `src/saver/cli.py`,
 `src/saver/ui` (the app), `src/uikit` (reusable, app-independent PySide6 kit; see
 [`src/uikit/README.md`](src/uikit/README.md)), `modules/` (game modules), `tests/`. The design and
-history are in `plan.md`.
+history are in `plan.md`. **Coding agents: start with [`AGENTS.md`](AGENTS.md)**: how Saver works, the
+rules, and a step-by-step recipe for adding a game module.
