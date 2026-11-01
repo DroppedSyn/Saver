@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from saver.ui.theme import banner_css
+from uikit.theme import banner_css
 
 _TINT = {"info", "warn", "error"}
 _ICON = {

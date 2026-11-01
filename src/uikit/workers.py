@@ -6,7 +6,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
 
-log = logging.getLogger("saver.ui.workers")
+log = logging.getLogger("uikit.workers")
 
 
 class WorkerSignals(QObject):

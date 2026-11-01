@@ -29,15 +29,15 @@ def svc(env):
 @pytest.fixture
 def make_window(qtbot, svc):
     from saver.ui.main_window import MainWindow
+    from uikit.prompt import RecordingPrompter
 
     created = []
 
     def make(service=None):
-        w = MainWindow(service or svc)
-        w.messages = []
-        w.answers = []
-        w.message = lambda kind, title, text: w.messages.append((kind, title, text))
-        w.ask = lambda title, text: w.answers.pop(0) if w.answers else False
+        prompter = RecordingPrompter()
+        w = MainWindow(service or svc, prompter=prompter)
+        w.messages = prompter.messages  # aliases, so tests can read/seed them directly
+        w.answers = prompter.answers
         qtbot.addWidget(w)
         created.append(w)
         return w

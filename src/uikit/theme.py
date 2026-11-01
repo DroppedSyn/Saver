@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPalette
-from PySide6.QtWidgets import QApplication, QLabel, QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 # Breeze palette accents (readable on both dark and light backgrounds).
 WARN = QColor("#f67400")
@@ -128,18 +128,6 @@ def make_muted(w: QWidget) -> QWidget:
     """Secondary-text colour."""
     set_color(w, muted())
     return w
-
-
-def section_title(caption: str) -> QLabel:
-    """Small, bold, letter-spaced, muted section heading ('GAMES', 'FILES', …)."""
-    lab = QLabel(caption.upper())
-    f = QFont(lab.font())
-    f.setPointSizeF(max(6.0, f.pointSizeF() * 0.82))
-    f.setWeight(QFont.Weight.DemiBold)
-    f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
-    lab.setFont(f)
-    set_color(lab, faint())
-    return lab
 
 
 # ---- widget styles ---------------------------------------------------------------------------

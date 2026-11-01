@@ -29,7 +29,7 @@ from saver.core import paths
 from saver.core.engine import SaverService
 from saver.core.retention import decide
 from saver.core.settings import Settings
-from saver.ui import theme
+from uikit import theme
 
 GRACE_TOOLTIP = (
     "Days between a backup being marked and being deleted. Changes apply to newly marked "

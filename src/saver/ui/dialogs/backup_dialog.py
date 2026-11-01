@@ -16,8 +16,9 @@ from PySide6.QtWidgets import (
 )
 
 from saver.core.engine import LABEL_MAX, LocationStatus
-from saver.ui import theme
-from saver.ui.formatting import human_size
+from uikit import theme
+from uikit.formatting import human_size
+from uikit.widgets import SectionTitle
 
 
 class BackupDialog(QDialog):
@@ -51,7 +52,7 @@ class BackupDialog(QDialog):
         lay.addWidget(self.running_label)
 
         n = len(loc.files)
-        caption = theme.section_title(f"{n} file{'s' if n != 1 else ''} to back up")
+        caption = SectionTitle(f"{n} file{'s' if n != 1 else ''} to back up")
         caption.setToolTip(str(loc.path))
         lay.addWidget(caption)
         self.files = QTreeWidget()

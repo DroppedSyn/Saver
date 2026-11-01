@@ -1,5 +1,7 @@
 """Restore dialog (§15.4): file checklist, back-up-current checkbox, live game-running check."""
 
+from collections.abc import Callable
+
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
@@ -15,10 +17,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from saver.core.engine import RestorePlan, SaverService
+from saver.core.engine import RestorePlan
 from saver.core.models import BackupKind
-from saver.ui import theme
-from saver.ui.formatting import human_size, local_time
+from uikit import theme
+from uikit.formatting import human_size, local_time
+from uikit.widgets import SectionTitle
 
 CHECKBOX_TEXT = "Backup current save, which will be overwritten?"
 CAUTION_TEXT = "⚠ Your current save will be overwritten without a backup."
@@ -32,27 +35,25 @@ def _badge(differs: bool | None, exists: bool) -> str:
 
 
 class RestoreDialog(QDialog):
+    """Pure view over a RestorePlan. `is_running` (if given) is polled every timer_ms."""
+
     def __init__(
         self,
-        service: SaverService,
-        backup_id: str,
+        plan: RestorePlan,
+        game_name: str,
+        is_running: Callable[[], bool] | None = None,
         parent: QWidget | None = None,
         timer_ms: int = 2000,
     ) -> None:
         super().__init__(parent)
-        self.service = service
-        self.plan: RestorePlan = service.restore_plan(backup_id)
+        self.plan = plan
         rec = self.plan.backup
         self.setWindowTitle("Restore backup")
         self.setStyleSheet(theme.indicator_css())
         self.setMinimumWidth(620)
-        try:
-            module = service.get_module(rec.module_id)
-            self._game = module.display_name
-            self._can_check_running = bool(module.process_names)
-        except Exception:
-            self._game = rec.module_id
-            self._can_check_running = False
+        self._game = game_name
+        self._is_running = is_running
+        self._can_check_running = is_running is not None
         self._running_text = f"Close {self._game} before restoring"
         self._static_blockers = [b for b in self.plan.blockers if b != self._running_text]
         self._running = self.plan.game_running
@@ -75,7 +76,7 @@ class RestoreDialog(QDialog):
             lay.addWidget(QLabel(meta))
         self.restore_button_css = theme.primary_button_css("QPushButton#primaryAction")
         lay.addSpacing(4)
-        lay.addWidget(theme.section_title("Restore into"))
+        lay.addWidget(SectionTitle("Restore into"))
         target = QLabel(str(self.plan.target or "(save folder not found)"))
         target.setWordWrap(True)
         theme.set_color(target, theme.muted())
@@ -83,7 +84,7 @@ class RestoreDialog(QDialog):
         lay.addWidget(target)
 
         lay.addSpacing(4)
-        lay.addWidget(theme.section_title("Files to restore"))
+        lay.addWidget(SectionTitle("Files to restore"))
         self.files = QTreeWidget()
         self.files.setAlternatingRowColors(True)
         theme.apply_soft_selection(self.files)
@@ -179,8 +180,10 @@ class RestoreDialog(QDialog):
 
     def recheck_running(self) -> None:
         """Re-check whether the game is running (called by the timer)."""
+        if self._is_running is None:
+            return
         try:
-            self._running = self.service.is_game_running(self.plan.backup.module_id)
+            self._running = bool(self._is_running())
         except Exception:
             return
         self._update()

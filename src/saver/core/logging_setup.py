@@ -34,4 +34,11 @@ def setup_logging(verbose: bool = False, to_stderr: bool = False) -> logging.Log
         sh.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
         setattr(sh, _MARK, True)
         log.addHandler(sh)
+    # The GUI's toolkit package logs under "uikit"; send it to the same file (name only, no import).
+    kit = logging.getLogger("uikit")
+    for h in list(kit.handlers):
+        if getattr(h, _MARK, False):
+            kit.removeHandler(h)
+    kit.setLevel(log.level)
+    kit.addHandler(fh)
     return log

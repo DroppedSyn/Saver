@@ -5,8 +5,9 @@ from PySide6.QtCore import Qt
 
 from saver.core.models import Retention, RetentionState
 from saver.ui.dialogs.delete_dialog import STARRED_TEXT, DeleteDialog
-from saver.ui.dialogs.restore_dialog import CHECKBOX_TEXT, EMPTY_TOOLTIP, RestoreDialog
+from saver.ui.dialogs.restore_dialog import CHECKBOX_TEXT, EMPTY_TOOLTIP
 from saver.ui.dialogs.settings_dialog import SettingsDialog
+from saver.ui.flows import restore_dialog_for
 from saver.ui.game_list import SUBTITLE_ROLE
 from tests.builders.es2_builder import make_msc_save
 from tests.builders.modules import stage_modules
@@ -27,7 +28,7 @@ def _changed_backup(svc, env):
 
 def test_restore_dialog_defaults(qtbot, svc, env) -> None:
     r = _changed_backup(svc, env)
-    d = RestoreDialog(svc, r.id)
+    d = restore_dialog_for(svc, r.id)
     qtbot.addWidget(d)
     assert d.backup_box.text() == CHECKBOX_TEXT
     assert d.backup_box.isChecked() and d.backup_box.isEnabled()
@@ -60,7 +61,7 @@ def test_restore_dialog_defaults(qtbot, svc, env) -> None:
 def test_restore_dialog_live_game_check(qtbot, svc, env, fake_platform) -> None:
     r = _changed_backup(svc, env)
     fake_platform.running.add("mysummercar.exe")
-    d = RestoreDialog(svc, r.id, timer_ms=20)
+    d = restore_dialog_for(svc, r.id, timer_ms=20)
     qtbot.addWidget(d)
     assert not d.restore_button.isEnabled()
     assert "Close My Summer Car before restoring" in d.blockers_label.text()
@@ -74,7 +75,7 @@ def test_restore_dialog_live_game_check(qtbot, svc, env, fake_platform) -> None:
 def test_restore_dialog_empty_target(qtbot, svc, env) -> None:
     r = svc.create_backup("my_summer_car").record
     shutil.rmtree(env.save_dir)
-    d = RestoreDialog(svc, r.id)
+    d = restore_dialog_for(svc, r.id)
     qtbot.addWidget(d)
     assert not d.backup_box.isEnabled() and not d.backup_box.isChecked()
     assert d.backup_box.toolTip() == EMPTY_TOOLTIP
@@ -142,15 +143,15 @@ def test_settings_override_and_clear(qtbot, make_window, svc, env) -> None:
     ]
     d.override_path.setText(str(env.tmp / "bogus"))
     assert d.apply()
-    w._after_settings()
-    assert w.game_model.index(0).data(SUBTITLE_ROLE) == "Save folder not found"
-    assert "doesn't exist" in w.header_stats.text()
-    assert not w.act_backup.isEnabled()
+    w.after_settings()
+    assert w.games.model.index(0).data(SUBTITLE_ROLE) == "Save folder not found"
+    assert "doesn't exist" in w.header.stats.text()
+    assert not w.actions["backup"].isEnabled()
     d.override_path.setText("")
     assert d.apply()
-    w._after_settings()
+    w.after_settings()
     assert "my_summer_car" not in svc.settings.module_overrides
-    assert "6 files" in w.header_stats.text()
+    assert "6 files" in w.header.stats.text()
 
 
 def test_settings_module_dirs_reload(qtbot, make_window, svc, env) -> None:
@@ -164,13 +165,13 @@ def test_settings_module_dirs_reload(qtbot, make_window, svc, env) -> None:
     assert d.module_dirs.values() == [str(mods)]
     d.reload_button.click()
     assert d.modules_table.rowCount() == 2
-    w._after_settings()
-    assert {r.module_id for r in w.game_model.rows} == {"my_summer_car", "good_game"}
+    w.after_settings()
+    assert {r.module_id for r in w.games.model.rows} == {"my_summer_car", "good_game"}
     d.module_dirs.list.setCurrentRow(0)
     d.module_dirs.remove_button.click()
     d.reload_button.click()
-    w._after_settings()
-    assert {r.module_id for r in w.game_model.rows} == {"my_summer_car"}
+    w.after_settings()
+    assert {r.module_id for r in w.games.model.rows} == {"my_summer_car"}
 
 
 # ---- main window wiring ----------------------------------------------------------------------
@@ -178,7 +179,7 @@ def test_settings_module_dirs_reload(qtbot, make_window, svc, env) -> None:
 
 def test_full_flow_backup_restore_delete(qtbot, make_window, svc, env) -> None:
     w = make_window()
-    w.start_backup("my_summer_car", "default", "baseline", "", False)
+    w.flows.backup.run("my_summer_car", "default", "baseline", "", False)
     qtbot.waitUntil(lambda: len(svc.backups()) == 1, timeout=5000)
     wait_idle(qtbot, w)
     base = svc.backups()[0]
@@ -198,15 +199,16 @@ def test_full_flow_backup_restore_delete(qtbot, make_window, svc, env) -> None:
         def backup_current(self):
             return self.inner.backup_current()
 
-    w.make_restore_dialog = lambda bid: Accept(RestoreDialog(svc, bid, w))
-    w.select_backup(base.id)
-    w.on_restore()
+    w.flows.restore.make_dialog = lambda rec: Accept(restore_dialog_for(svc, rec.id, w))
+    w.backups.select(base.id)
+    w.actions["restore"].trigger()
     qtbot.waitUntil(lambda: len(svc.backups()) == 2, timeout=5000)
     wait_idle(qtbot, w)
     pre = next(r for r in svc.backups() if r.pre_restore_for == base.id)
     assert w.messages[-1][2].startswith("Restored 4 files. Your previous save was kept as backup")
     assert any(
-        _kind == "Before restore" for _kind in (w.proxy.index(i, 3).data() for i in range(2))
+        _kind == "Before restore"
+        for _kind in (w.backups.proxy.index(i, 3).data() for i in range(2))
     )
     meta = svc.get_module("my_summer_car").extract_metadata(env.save_dir, svc._ctx("my_summer_car"))
     assert meta["money"].value == 2736.99
@@ -217,12 +219,12 @@ def test_full_flow_backup_restore_delete(qtbot, make_window, svc, env) -> None:
         def exec(self):
             return 1
 
-    w.make_delete_dialog = lambda recs: AcceptDelete()
-    w.select_backup(pre.id)
-    w.on_delete()
+    w.flows.delete.make_dialog = lambda recs: AcceptDelete()
+    w.backups.select(pre.id)
+    w.actions["delete"].trigger()
     qtbot.waitUntil(lambda: len(svc.backups()) == 1, timeout=5000)
     wait_idle(qtbot, w)
-    assert w.proxy.rowCount() == 1
+    assert w.backups.proxy.rowCount() == 1
 
 
 def test_restore_failure_message(qtbot, make_window, svc, env, monkeypatch) -> None:
@@ -237,7 +239,7 @@ def test_restore_failure_message(qtbot, make_window, svc, env, monkeypatch) -> N
         )
 
     monkeypatch.setattr(svc, "restore", boom)
-    w.start_restore(r.id, ["items.txt"], True)
+    w.flows.restore.run(r.id, ["items.txt"], True)
     qtbot.waitUntil(lambda: bool(w.messages), timeout=5000)
     kind, _title, text = w.messages[-1]
     assert kind == "critical" and "items.txt" in text and "abc" in text
@@ -254,8 +256,8 @@ def test_retention_banner_actions(qtbot, make_window, svc, env) -> None:
     b = w.banners.banner("retention")
     assert [x.text() for x in b.buttons] == ["Show", "Delete now"]
     b.buttons[0].click()
-    assert w.proxy.mode == "marked" and w.proxy.rowCount() == 2
-    w.answers = [True]
+    assert w.backups.proxy.mode == "marked" and w.backups.proxy.rowCount() == 2
+    w.prompter.answers[:] = [True]
     b.buttons[1].click()
     qtbot.waitUntil(lambda: len(svc.backups()) == 1, timeout=5000)
     wait_idle(qtbot, w)
@@ -265,19 +267,19 @@ def test_retention_banner_actions(qtbot, make_window, svc, env) -> None:
 def test_context_menu_and_double_clicks(qtbot, make_window, svc, env, monkeypatch) -> None:
     r = svc.create_backup("my_summer_car", star=True).record
     w = make_window()
-    w.select_backup(r.id)
-    menu = w.build_context_menu()
+    w.backups.select(r.id)
+    menu = w.actions.build_context_menu()
     texts = [a.text().replace("&", "") for a in menu.actions() if not a.isSeparator()]
     assert texts == ["Restore…", "Unstar", "Edit label…", "Open backups folder", "Delete…"]
-    w.act_open_backups.trigger()
+    w.actions["open_backups"].trigger()
     assert env.platform.opened[-1] == (env.data / r.archive).parent
     opened = []
-    w.make_settings_dialog = lambda tab: (
+    w.flows.settings.make_dialog = lambda tab: (
         opened.append(tab) or type("D", (), {"exec": lambda self: 0})()
     )
     shutil.rmtree(env.steam.user_dirs[516750].parents[3])
     w.refresh()
-    w._on_game_double_clicked(w.game_model.index(0))
+    w.games.activated.emit(w.games.model.rows[0])
     assert opened == ["steam"]
 
 
@@ -285,5 +287,5 @@ def test_marked_record_greys_restore(make_window, svc) -> None:
     r = svc.create_backup("my_summer_car").record
     r.retention = Retention(RetentionState.MARKED, "2026-10-31T19:30:00Z", "2026-12-30T19:30:00Z")
     w = make_window()
-    w.select_backup(r.id)
-    assert w.act_restore.isEnabled()  # marked backups can still be restored
+    w.backups.select(r.id)
+    assert w.actions["restore"].isEnabled()  # marked backups can still be restored
