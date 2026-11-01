@@ -3,11 +3,14 @@
 from pathlib import Path
 
 from saver import es2
-from saver.module_api import FileSpec, GameModule, HostContext, MetaField, SaveLocation
+from saver.module_api import FileSpec, GameModule, HostContext, MetaField, SaveLocation, Tweak
 
 MAIN = "defaultES2File.txt"
 GRAVEYARD = "graveyard.txt"
 AUTOCLOUD = "steam_autocloud.vdf"
+
+# tweak id -> the Easy Save 2 bool it edits in the main save file
+TWEAK_KEYS = {"windshield_broken": "WindshieldBroken"}
 
 
 def _library_root(user_dir: Path) -> Path:
@@ -21,7 +24,7 @@ def _library_root(user_dir: Path) -> Path:
 class MySummerCar(GameModule):
     id = "my_summer_car"
     display_name = "My Summer Car"
-    version = "1.0.0"
+    version = "1.1.0"
     steam_app_id = 516750
     process_names = ("mysummercar.exe",)
     SAVE_SUBDIR = Path("AppData/LocalLow/Amistech/My Summer Car")
@@ -42,6 +45,13 @@ class MySummerCar(GameModule):
         FileSpec("*", role="other", restore_default=False, description="Unknown/new files"),
     )
     exclude = (AUTOCLOUD, ".saver-staging-*")
+    tweaks = (
+        Tweak(
+            "windshield_broken",
+            "Windshield broken",
+            "Untick to repair a cracked windshield (sets WindshieldBroken to false).",
+        ),
+    )
 
     def locate(self, ctx: HostContext) -> list[SaveLocation]:
         """The save dir inside the game's Proton prefix (or the configured override)."""
@@ -103,3 +113,19 @@ class MySummerCar(GameModule):
             )
         notices.append("Make sure My Summer Car is fully closed (not just in the menu).")
         return notices
+
+    def read_tweaks(self, save_dir: Path, ctx: HostContext) -> dict[str, bool]:
+        """Tweak values from the main save file (missing keys are left out)."""
+        main = save_dir / MAIN
+        if not main.is_file():
+            return {}
+        s = es2.read_scalars(main.read_bytes())
+        return {tid: s[key] for tid, key in TWEAK_KEYS.items() if isinstance(s.get(key), bool)}
+
+    def apply_tweaks(self, save_dir: Path, changes: dict[str, bool], ctx: HostContext) -> None:
+        """Flip the matching bools in the main save file (a staging copy)."""
+        main = save_dir / MAIN
+        data = main.read_bytes()
+        for tid, value in changes.items():
+            data = es2.set_bool(data, TWEAK_KEYS[tid], value)
+        main.write_bytes(data)

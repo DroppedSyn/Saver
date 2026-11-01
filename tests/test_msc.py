@@ -126,3 +126,29 @@ def test_validate_and_notices(msc, tmp_path: Path) -> None:
     assert msc.restore_notices(d, ctx) == [
         "Make sure My Summer Car is fully closed (not just in the menu)."
     ]
+
+
+def test_windshield_tweak(msc, tmp_path: Path) -> None:
+    assert [t.tweak_id for t in msc.tweaks] == ["windshield_broken"]
+    d = make_msc_save(tmp_path / "save", windshield_broken=True)
+    ctx = SimpleContext()
+    assert msc.read_tweaks(d, ctx) == {"windshield_broken": True}
+    before = {p.name: p.read_bytes() for p in d.iterdir()}
+    msc.apply_tweaks(d, {"windshield_broken": False}, ctx)
+    assert msc.read_tweaks(d, ctx) == {"windshield_broken": False}
+    after = {p.name: p.read_bytes() for p in d.iterdir()}
+    assert [n for n in before if before[n] != after[n]] == ["defaultES2File.txt"]
+    assert len(after["defaultES2File.txt"]) == len(before["defaultES2File.txt"])
+    assert msc.extract_metadata(d, ctx)["money"].value == 2736.99
+
+
+def test_windshield_tweak_missing_key_or_file(msc, tmp_path: Path) -> None:
+    from saver.es2 import ES2EditError
+
+    d = tmp_path / "save"
+    d.mkdir()
+    assert msc.read_tweaks(d, SimpleContext()) == {}
+    (d / "defaultES2File.txt").write_bytes(ES2Writer().int("StatsDaysPassed", 3).to_bytes())
+    assert msc.read_tweaks(d, SimpleContext()) == {}
+    with pytest.raises(ES2EditError):
+        msc.apply_tweaks(d, {"windshield_broken": False}, SimpleContext())
