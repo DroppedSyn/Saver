@@ -1866,3 +1866,4 @@ the pre-refactor look; `MainWindow` is a thin composition.
   CLI: `check --adopt-orphans` (exit 2 only if everything failed). GUI: the "N untracked archive(s) found"
   startup banner has an **Import** button.
 - 2026-11-01 · Gate E · Passed. Merged P13 and tagged `v1.0.0`. v1 is complete.
+- 2026-11-01 · docs · Added `AGENTS.md` (user request): architecture, hard rules, data layout, operation walkthroughs, gotchas, and a step-by-step recipe for new game modules. `tests/test_docs.py` checks that every path it mentions exists and that its sample module test passes against `modules/_TEMPLATE.py.txt`.
