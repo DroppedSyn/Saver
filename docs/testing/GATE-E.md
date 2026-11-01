@@ -9,11 +9,11 @@ Saver before each step.
 
 | Step | Action | Expected | Result (pass/fail/notes) |
 |---|---|---|---|
-| E1 | Fresh clone into a new folder, install, run (commands below) | Installs from scratch; `./saver` opens (with no backups, it's a fresh data folder) | |
-| E2 | Copy the **whole** project folder (incl. `data/`) somewhere else, `./installer.sh --recreate` there, `./saver` | All your backups are present in the copy, and a restore from the copy works (portability) | |
-| E3 | In the **copy** from E2: delete `data/ledger.json` (a `ledger.json.bak` is present), start `./saver` | A notice says the ledger was restored from the backup copy, and your backups are listed. Because the `.bak` is one change behind, you'll also see **one** of: "N backup archive(s) are missing" (a backup you deleted last; its row is greyed and can be deleted) **or** "N untracked archive(s) found" with an **Import** button (a backup you made last; Import brings it back) | |
-| E4 | Read the README section "Writing a module" | Clear enough to write a second module | |
-| E5 | Back in the **original** folder: back up → play My Summer Car and save → restore the backup | Works; the game loads the restored state | |
+| E1 | Fresh clone into a new folder, install, run (commands below) | Installs from scratch; `./saver` opens (with no backups, it's a fresh data folder) | | pass |
+| E2 | Copy the **whole** project folder (incl. `data/`) somewhere else, `./installer.sh --recreate` there, `./saver` | All your backups are present in the copy, and a restore from the copy works (portability) | | pass |
+| E3 | In the **copy** from E2: delete `data/ledger.json` (a `ledger.json.bak` is present), start `./saver` | A notice says the ledger was restored from the backup copy, and your backups are listed. Because the `.bak` is one change behind, you'll also see **one** of: "N backup archive(s) are missing" (a backup you deleted last; its row is greyed and can be deleted) **or** "N untracked archive(s) found" with an **Import** button (a backup you made last; Import brings it back) | | pass |
+| E4 | Read the README section "Writing a module" | Clear enough to write a second module | | pass |
+| E5 | Back in the **original** folder: back up → play My Summer Car and save → restore the backup | Works; the game loads the restored state | | pass |
 
 ## Commands
 
@@ -50,3 +50,5 @@ The `.bak` is one change behind, so the last change you made shows up as either:
   Click **Import** and it comes back.
 
 Clean up afterwards with `rm -rf ~/saver-e2`.
+
+**Gate E passed** (user, 2026-11-01: "E passed!! :D"). Released as v1.0.0.

@@ -1712,7 +1712,7 @@ the pre-refactor look; `MainWindow` is a thin composition.
 | P11 | ☑ | ☑ | C | ☑ 2026-11-01 |
 | P12 | ☑ | ☑ | D | ☑ 2026-11-01 |
 | P12b | ☑ | ☑ | D2 | ☑ 2026-11-01 |
-| P13 | ☐ | ☐ | E | ☐ ____ |
+| P13 | ☑ | ☑ | E | ☑ 2026-11-01 |
 
 ---
 
@@ -1865,3 +1865,4 @@ the pre-refactor look; `MainWindow` is a thin composition.
   unstarred/active; `archive_size` is taken from the file (the manifest doesn't carry it, see P07 note).
   CLI: `check --adopt-orphans` (exit 2 only if everything failed). GUI: the "N untracked archive(s) found"
   startup banner has an **Import** button.
+- 2026-11-01 · Gate E · Passed. Merged P13 and tagged `v1.0.0`. v1 is complete.
