@@ -89,3 +89,31 @@ def test_garbage_never_raises(data: bytes) -> None:
     list(es2.iter_entries(data))
     es2.read_list_count(data)
     es2.parse_scalar(data)
+
+
+def test_set_bool_flips_in_place() -> None:
+    data = ES2Writer().int("A", 5).bool("WindshieldBroken", True).string("S", "x").to_bytes()
+    out = es2.set_bool(data, "WindshieldBroken", False)
+    assert len(out) == len(data)
+    assert es2.read_scalars(out) == {"A": 5, "WindshieldBroken": False, "S": "x"}
+    assert sum(a != b for a, b in zip(data, out, strict=True)) == 1
+    assert es2.set_bool(out, "WindshieldBroken", True) == data
+
+
+def test_set_bool_sets_every_duplicate() -> None:
+    data = ES2Writer().bool("K", True).int("X", 1).bool("K", True).to_bytes()
+    out = es2.set_bool(data, "K", False)
+    assert [e.payload[5] for e in es2.iter_entries(out) if e.key == "K"] == [0, 0]
+
+
+@pytest.mark.parametrize(
+    ("writer", "message"),
+    [
+        (ES2Writer().int("Other", 1), "not in this save"),
+        (ES2Writer().int("K", 1), "not a true/false value"),
+        (ES2Writer().bool("K", True).string("K", "yes"), "not a true/false value"),
+    ],
+)
+def test_set_bool_refuses(writer, message) -> None:
+    with pytest.raises(es2.ES2EditError, match=message):
+        es2.set_bool(writer.to_bytes(), "K", False)
