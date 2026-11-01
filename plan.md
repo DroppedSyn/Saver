@@ -1636,22 +1636,22 @@ checkbox) → pre-restore row appears → delete.
 **Goal:** split the GUI into a reusable, app-independent `uikit` package plus thin Saver-specific components,
 with **no visible or behavioral change**. The kit stays in this repo for now (extract to its own repo/package
 when a second project uses it).
-- [ ] **T12b.1** Create `src/uikit/` (same distribution; add it to `[tool.hatch.build.targets.wheel] packages`
+- [x] **T12b.1** Create `src/uikit/` (same distribution; add it to `[tool.hatch.build.targets.wheel] packages`
   with a §18 note). Rule: `uikit` imports only PySide6 + stdlib, **never `saver`**. Extend
   `tests/test_layering.py` to enforce it (and that `saver.core`/`saver.cli` never import `uikit`).
-- [ ] **T12b.2** Move the generic pieces into `uikit` with clean, documented APIs: `uikit.theme` (palette-derived
+- [x] **T12b.2** Move the generic pieces into `uikit` with clean, documented APIs: `uikit.theme` (palette-derived
   tokens, font setup, button/pill/indicator/banner styles, soft selection), `uikit.workers`
   (`run_in_background`, UI-thread relay), `uikit.widgets` (`BannerArea`/`Banner`, `SectionTitle`, `PillGroup`,
   `EmptyState` overlay, `TwoLineDelegate`), `uikit.state` (`WindowState`: geometry/splitters/header persistence
   via `QSettings`), `uikit.busy` (status-bar busy/progress controller), `uikit.formatting` (sizes, dates).
-- [ ] **T12b.3** `uikit.actions`: an action registry. Each action is declared once (id, text, icon, shortcut,
+- [x] **T12b.3** `uikit.actions`: an action registry. Each action is declared once (id, text, icon, shortcut,
   tooltip, `enabled_when` predicate) and placed into menu bar, toolbar and context menus from that declaration;
   one `update()` re-evaluates enabled states.
-- [ ] **T12b.4** Decompose `MainWindow` into Saver components: `HeaderPanel`, `FilterBar`, `BackupsView`
+- [x] **T12b.4** Decompose `MainWindow` into Saver components: `HeaderPanel`, `FilterBar`, `BackupsView`
   (table + proxy + empty state), `ActionsController`, and one controller per flow (`BackupFlow`,
   `RestoreFlow`, `DeleteFlow`, `SettingsFlow`). `MainWindow` becomes composition and wiring (target ≤ ~200
   lines).
-- [ ] **T12b.5** Dialogs take plain data plus callables instead of `SaverService` where practical (e.g.
+- [x] **T12b.5** Dialogs take plain data plus callables instead of `SaverService` where practical (e.g.
   `RestoreDialog(plan, is_running=…)`). Message/ask hooks go through one injectable `Prompter` (tests use a
   fake).
 - [ ] **T12b.6** Tests: unit tests for every `uikit` component (no Saver imports in those tests); all existing
@@ -1842,3 +1842,19 @@ the pre-refactor look; `MainWindow` is a thin composition.
   before P13. The aim is a reusable, Saver-free `uikit` package (kept in-repo until a second project needs it)
   and a decomposed `MainWindow`, with no visible change, verified by Gate D2. P13 now depends on Gate D2.
 - 2026-11-01 · Gate D · Passed (all steps incl. D11 current marker and D12 look). The user discovered the right-click menu and liked it; Delete stays off the toolbar.
+- 2026-11-01 · P12b · UI kit refactor done. `src/uikit/` (theme, workers, busy, prompt, state, actions,
+  icons, formatting, widgets: BannerArea/Banner, SectionTitle, PillGroup, EmptyState, TwoLineDelegate) has
+  no Saver imports, enforced by `tests/test_layering.py` (also: core/cli/platform never import uikit;
+  tests/uikit never import Saver). `pyproject.toml` wheel packages now include `src/uikit` (T12b.1). Saver UI
+  = components (`GamesPanel`, `HeaderPanel`, `FilterBar`, `BackupsView`, `DetailsPane`), `ActionsController`
+  (on `uikit.ActionRegistry`), `flows.py` (Backup/Restore/Delete/Settings/Edit flows over a `FlowHost` of
+  callables) and `notices.py`. `MainWindow` went from 1,090 to ~300 lines (~240 code lines; plan target
+  ~200, the rest is wiring + docstrings). `RestoreDialog(plan, game_name, is_running)` is now a pure view
+  (`flows.restore_dialog_for(service, id)` builds it). `SettingsDialog` still takes the service (it edits
+  settings, lists modules/libraries and reloads modules), kept as a pragmatic exception. Message boxes go through
+  `uikit.prompt` (tests inject `RecordingPrompter`). The `uikit` logger is routed into saver.log by name
+  only. `uikit.formatting` duplicates `saver.fmt`'s `human_size` on purpose (the CLI must not depend on
+  the GUI kit). Verification: before/after offscreen screenshots (Breeze Dark palette + light) of the main
+  window and all four dialogs: dialogs pixel-identical; main window differs only in run-specific text
+  (file mtimes, random backup id, ±1 digit of an archive size). One new-test segfault (painting on a
+  temporary QImage) was a test bug, fixed.

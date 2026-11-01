@@ -11,8 +11,8 @@ from PySide6.QtWidgets import (
 )
 
 from saver.core.models import BackupRecord
-from saver.ui import theme
-from saver.ui.formatting import local_time
+from uikit import theme
+from uikit.formatting import local_time
 
 STARRED_TEXT = "I understand this backup is starred (kept forever)"
 STARRED_TEXT_MANY = "I understand {n} of these backups are starred (kept forever)"

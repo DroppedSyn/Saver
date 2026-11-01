@@ -12,8 +12,8 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QFont
 
 from saver.core.models import BackupKind, BackupRecord
-from saver.ui import theme
-from saver.ui.formatting import human_size, local_date, local_time
+from uikit import theme
+from uikit.formatting import human_size, local_date, local_time
 
 COLS = ["★", "Created", "Label", "Type", "Size", "Money", "Days", "Retention", "Backups left"]
 C_STAR, C_CREATED, C_LABEL, C_KIND, C_SIZE, C_MONEY, C_DAYS, C_RET, C_LEFT = range(len(COLS))

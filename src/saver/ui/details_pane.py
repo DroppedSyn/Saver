@@ -17,8 +17,9 @@ from PySide6.QtWidgets import (
 
 from saver.core.engine import LABEL_MAX
 from saver.core.models import BackupKind, BackupRecord
-from saver.ui import theme
-from saver.ui.formatting import human_size, local_time
+from uikit import theme
+from uikit.formatting import human_size, local_time
+from uikit.widgets import SectionTitle
 
 EMPTY_TEXT = "Select a backup to see its details."
 
@@ -28,7 +29,7 @@ def _column(title: str, body: QWidget) -> QWidget:
     lay = QVBoxLayout(w)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(6)
-    lay.addWidget(theme.section_title(title))
+    lay.addWidget(SectionTitle(title))
     lay.addWidget(body, 1)
     return w
 
