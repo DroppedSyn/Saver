@@ -26,9 +26,10 @@ NOT_FOUND_HINT = "Double-click the game, or set a save-folder override in Settin
 
 
 class HeaderPanel(QWidget):
-    """Emits open_folder_requested when 'Open folder' is clicked."""
+    """Emits open_folder_requested / tweaks_requested when those buttons are clicked."""
 
     open_folder_requested = Signal()
+    tweaks_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -58,6 +59,16 @@ class HeaderPanel(QWidget):
         )
         self.open_folder.clicked.connect(self.open_folder_requested)
         path_row.addWidget(self.open_folder)
+        self.tweaks = QPushButton(
+            theme_icon(
+                "document-properties", QStyle.StandardPixmap.SP_FileDialogDetailedView, self
+            ),
+            "Save tweaks…",
+        )
+        self.tweaks.setToolTip("Change the current save, e.g. repair a broken part (Ctrl+T)")
+        self.tweaks.clicked.connect(lambda _checked=False: self.tweaks_requested.emit())
+        self.tweaks.setVisible(False)
+        path_row.addWidget(self.tweaks)
         lay.addLayout(path_row)
         self.stats = QLabel()
         lay.addWidget(self.stats)
@@ -76,6 +87,12 @@ class HeaderPanel(QWidget):
             w.setText("")
         self.current.setVisible(False)
         self.open_folder.setEnabled(False)
+        self.tweaks.setVisible(False)
+
+    def set_tweaks(self, available: bool, enabled: bool) -> None:
+        """Show the 'Save tweaks…' button if the game's module has tweaks."""
+        self.tweaks.setVisible(available)
+        self.tweaks.setEnabled(enabled)
 
     def show_not_found(self, game: str, error: str = "") -> None:
         """The module found no save location."""

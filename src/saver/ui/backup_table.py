@@ -23,6 +23,7 @@ FILTER_ALL, FILTER_STARRED, FILTER_MARKED = "all", "starred", "marked"
 CURRENT_MARK = "● Current"
 KIND_MANUAL = "Manual"
 KIND_PRE = "Before restore"
+KIND_PRE_TWEAK = "Before tweak"
 CURRENT_TOOLTIP = (
     "This backup's save files are identical to the save on disk right now "
     "(settings and trophies aren't compared)."
@@ -134,7 +135,10 @@ class BackupTableModel(QAbstractTableModel):
                     return f"{CURRENT_MARK}  {r.label}" if r.label else CURRENT_MARK
                 return r.label
             if c == C_KIND:
-                return KIND_PRE if r.kind == BackupKind.PRE_RESTORE else KIND_MANUAL
+                return {
+                    BackupKind.PRE_RESTORE: KIND_PRE,
+                    BackupKind.PRE_TWEAK: KIND_PRE_TWEAK,
+                }.get(r.kind, KIND_MANUAL)
             if c == C_SIZE:
                 return human_size(r.archive_size)
             if c == C_MONEY:
@@ -193,6 +197,8 @@ class BackupTableModel(QAbstractTableModel):
                 )
             if c == C_KIND and r.kind == BackupKind.PRE_RESTORE:
                 return "Made automatically just before a restore overwrote the save"
+            if c == C_KIND and r.kind == BackupKind.PRE_TWEAK:
+                return "Made automatically just before a save tweak changed the save"
             if c == C_RET and r.is_marked:
                 when = local_time(r.retention.delete_after)
                 return f"Beyond the newest backups; deleted automatically on {when}"

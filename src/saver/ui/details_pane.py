@@ -150,7 +150,10 @@ class DetailsPane(QWidget):
         f["id"].setText(r.id)
         f["created"].setText(local_time(r.created_at))
         f["saved"].setText(local_time(r.source_newest_mtime))
-        kind = "Automatic, made before a restore" if r.kind == BackupKind.PRE_RESTORE else "Manual"
+        kind = {
+            BackupKind.PRE_RESTORE: "Automatic, made before a restore",
+            BackupKind.PRE_TWEAK: "Automatic, made before a save tweak",
+        }.get(r.kind, "Manual")
         if r.starred:
             kind += "  ·  ★ kept forever"
         f["kind"].setText(kind)

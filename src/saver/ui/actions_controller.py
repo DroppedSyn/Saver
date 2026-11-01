@@ -34,6 +34,10 @@ class ActionsController:
             loc = win.location
             return idle() and loc is not None and loc.exists and bool(loc.files)
 
+        def can_tweak() -> bool:
+            loc = win.location
+            return idle() and loc is not None and loc.exists and win.has_tweaks()
+
         def one_restorable() -> bool:
             s = sel()
             return idle() and len(s) == 1 and not win.backups.is_missing(s[0])
@@ -62,6 +66,18 @@ class ActionsController:
                     enabled_when=one_restorable,
                 ),
                 self.on_restore,
+            ),
+            (
+                ActionSpec(
+                    "tweaks",
+                    "Save &tweaks…",
+                    "document-properties",
+                    SP.SP_FileDialogDetailedView,
+                    "Ctrl+T",
+                    "Change the selected game's current save (backed up first)",
+                    enabled_when=can_tweak,
+                ),
+                self.on_tweaks,
             ),
             (
                 ActionSpec(
@@ -205,7 +221,10 @@ class ActionsController:
             win.menuBar(),
             [
                 ("&File", ["settings", SEPARATOR, "open_save", "open_data", SEPARATOR, "quit"]),
-                ("&Backup", ["backup", "restore", "star", "edit", SEPARATOR, "delete"]),
+                (
+                    "&Backup",
+                    ["backup", "restore", "star", "edit", SEPARATOR, "tweaks", SEPARATOR, "delete"],
+                ),
                 (
                     "&View",
                     [f"filter_{m}" for m in (FILTER_ALL, FILTER_STARRED, FILTER_MARKED)]
@@ -245,6 +264,12 @@ class ActionsController:
         w = self.win
         if w.current_row is not None and w.location is not None:
             w.flows.backup.start(w.current_row.module_id, w.current_row.display_name, w.location)
+
+    def on_tweaks(self) -> None:
+        """Open the save tweaks for the selected game."""
+        w = self.win
+        if w.current_row is not None and w.location is not None:
+            w.flows.tweaks.start(w.current_row.module_id, w.current_row.display_name, w.location)
 
     def on_restore(self) -> None:
         """Restore the single selected backup."""
