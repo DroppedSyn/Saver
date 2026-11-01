@@ -326,7 +326,7 @@ def test_edit_label_action(qtbot, make_window, svc) -> None:
 def test_about(make_window) -> None:
     w = make_window()
     w.actions["about"].trigger()
-    assert w.messages[-1][1] == "About Saver" and "0.5.0" in w.messages[-1][2]
+    assert w.messages[-1][1] == "About Saver" and "1.0.0" in w.messages[-1][2]
 
 
 def test_backups_left_column(make_window, svc, env) -> None:

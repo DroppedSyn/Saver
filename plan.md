@@ -1681,8 +1681,8 @@ the pre-refactor look; `MainWindow` is a thin composition.
   from being loaded).
 - [x] **T13.4** Error-message pass: every `SaverError` raised has a clear message, and a hint where actionable.
 - [x] **T13.5** Log review: one INFO line per operation, no noise, no contents.
-- [ ] **T13.6** `installer.sh --check` green, `.venv/bin/pytest -m "slow or not slow"` green.
-- [ ] **T13.7** Version 1.0.0. Tag `v1.0.0` **after** Gate E passes.
+- [x] **T13.6** `installer.sh --check` green, `.venv/bin/pytest -m "slow or not slow"` green.
+- [x] **T13.7** Version 1.0.0. Tag `v1.0.0` **after** Gate E passes.
 
 **🧑 Gate E: "Release sign-off"** (`docs/testing/GATE-E.md`)
 | # | Action | Expected |
