@@ -1,0 +1,2 @@
+- 
+- 'Backup Dump' - Compresses a portable copy of saver and all save data to a target folder. (From GUI and CLI). The compressed folders name should be saver_full_dump_<epoch>. The idea here is to have a totally portable thing that I can unzip and run (from usb even) to restore all saves in a catastropic situation
