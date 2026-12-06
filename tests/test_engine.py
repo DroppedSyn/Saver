@@ -70,7 +70,7 @@ def test_backup_happy_path(svc, env) -> None:
     r = res.record
     assert res.warnings == []
     assert BACKUP_ID_RE.match(r.id)
-    assert (r.module_id, r.module_version, r.location_id) == ("my_summer_car", "1.1.0", "default")
+    assert (r.module_id, r.module_version, r.location_id) == ("my_summer_car", "1.2.0", "default")
     assert r.location_path == str(env.save_dir)
     assert (r.kind, r.label, r.notes, r.created_at) == (
         BackupKind.MANUAL,

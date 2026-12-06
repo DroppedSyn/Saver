@@ -117,3 +117,29 @@ def test_set_bool_sets_every_duplicate() -> None:
 def test_set_bool_refuses(writer, message) -> None:
     with pytest.raises(es2.ES2EditError, match=message):
         es2.set_bool(writer.to_bytes(), "K", False)
+
+
+def test_set_float_in_place_and_every_duplicate() -> None:
+    data = ES2Writer().float("K", 16.7).int("Other", 5).float("K", -770.25).to_bytes()
+    out = es2.set_float(data, "K", 127.0)
+    assert len(out) == len(data)
+    assert [es2.parse_scalar(e.payload) for e in es2.iter_entries(out)] == [127.0, 5, 127.0]
+
+
+@pytest.mark.parametrize(
+    ("writer", "message"),
+    [
+        (ES2Writer().float("Other", 1.0), "not in this save"),
+        (ES2Writer().int("K", 1), "not a decimal number"),
+        (ES2Writer().float("K", 1.0).bool("K", True), "not a decimal number"),
+    ],
+)
+def test_set_float_refuses(writer, message) -> None:
+    with pytest.raises(es2.ES2EditError, match=message):
+        es2.set_float(writer.to_bytes(), "K", 2.0)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_set_float_refuses_non_finite(value) -> None:
+    with pytest.raises(es2.ES2EditError, match="finite"):
+        es2.set_float(ES2Writer().float("K", 1.0).to_bytes(), "K", value)

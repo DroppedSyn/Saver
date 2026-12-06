@@ -74,6 +74,7 @@ def make_msc_save(
     permadeath: bool = False,
     deaths: int = 1,
     windshield_broken: bool = False,
+    batteries: tuple[tuple[float, float], ...] = (),
     extra_files: tuple[str, ...] = (),
 ) -> Path:
     """Write a synthetic My Summer Car save folder (all 7 files) into d."""
@@ -98,6 +99,9 @@ def make_msc_save(
     items = ES2Writer()
     for i in range(50):
         items.bool(f"Item{i}Bought", i % 2 == 0).blob(f"Item{i}Transform", es2.HASH_TRANSFORM, 40)
+    for n, (charge, cap) in enumerate(batteries):  # (charge, max charge) per car battery
+        items.bool(f"battery{n}Installed", False).float(f"battery{n}Discharge", 0.06)
+        items.float(f"battery{n}ChargeMax", cap).float(f"battery{n}Charge", charge)
     (d / "items.txt").write_bytes(items.to_bytes())
     (d / "meshsave.txt").write_bytes(
         ES2Writer()

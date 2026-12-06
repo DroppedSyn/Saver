@@ -1,5 +1,6 @@
 """My Summer Car (Steam app 516750) under Proton on Linux."""
 
+import re
 from pathlib import Path
 
 from saver import es2
@@ -7,10 +8,30 @@ from saver.module_api import FileSpec, GameModule, HostContext, MetaField, SaveL
 
 MAIN = "defaultES2File.txt"
 GRAVEYARD = "graveyard.txt"
+ITEMS = "items.txt"
 AUTOCLOUD = "steam_autocloud.vdf"
 
 # tweak id -> the Easy Save 2 bool it edits in the main save file
 TWEAK_KEYS = {"windshield_broken": "WindshieldBroken"}
+
+# Car batteries live in items.txt as battery<N>Charge / battery<N>ChargeMax (floats). A battery
+# counts as flat below this share of its max charge; "charging" sets it to its max.
+BATTERY_TWEAK = "battery_flat"
+BATTERY_FLAT_BELOW = 0.75
+_BATTERY_CHARGE = re.compile(r"battery(\d+)Charge")
+
+
+def _batteries(items: dict) -> dict[str, tuple[float, float]]:
+    """battery<N>Charge key -> (charge, max charge), for batteries with both floats present."""
+    out = {}
+    for key, charge in items.items():
+        m = _BATTERY_CHARGE.fullmatch(key)
+        if not m:
+            continue
+        cap = items.get(f"battery{m.group(1)}ChargeMax")
+        if isinstance(charge, float) and isinstance(cap, float) and cap > 0:
+            out[key] = (charge, cap)
+    return out
 
 
 def _library_root(user_dir: Path) -> Path:
@@ -24,13 +45,13 @@ def _library_root(user_dir: Path) -> Path:
 class MySummerCar(GameModule):
     id = "my_summer_car"
     display_name = "My Summer Car"
-    version = "1.1.0"
+    version = "1.2.0"
     steam_app_id = 516750
     process_names = ("mysummercar.exe",)
     SAVE_SUBDIR = Path("AppData/LocalLow/Amistech/My Summer Car")
     include = (
         FileSpec(MAIN, role="save", required=True, description="Main world/player/vehicle state"),
-        FileSpec("items.txt", role="save", required=True, description="Item state"),
+        FileSpec(ITEMS, role="save", required=True, description="Item state"),
         FileSpec("meshsave.txt", role="save", required=True, description="Car part mesh/damage"),
         FileSpec(GRAVEYARD, role="progress", description="Dead-character record"),
         FileSpec(
@@ -50,6 +71,12 @@ class MySummerCar(GameModule):
             "windshield_broken",
             "Windshield broken",
             "Untick to repair a cracked windshield (sets WindshieldBroken to false).",
+        ),
+        Tweak(
+            BATTERY_TWEAK,
+            "Car battery flat",
+            "Ticked when a car battery is below 75% of its max charge. Untick to fully charge "
+            "every car battery in items.txt (sets batteryNCharge to batteryNChargeMax).",
         ),
     )
 
@@ -115,17 +142,44 @@ class MySummerCar(GameModule):
         return notices
 
     def read_tweaks(self, save_dir: Path, ctx: HostContext) -> dict[str, bool]:
-        """Tweak values from the main save file (missing keys are left out)."""
+        """Tweak values from the save files (missing keys are left out)."""
+        out: dict[str, bool] = {}
         main = save_dir / MAIN
-        if not main.is_file():
-            return {}
-        s = es2.read_scalars(main.read_bytes())
-        return {tid: s[key] for tid, key in TWEAK_KEYS.items() if isinstance(s.get(key), bool)}
+        if main.is_file():
+            s = es2.read_scalars(main.read_bytes())
+            out = {tid: s[key] for tid, key in TWEAK_KEYS.items() if isinstance(s.get(key), bool)}
+        items = save_dir / ITEMS
+        if items.is_file():
+            batteries = _batteries(es2.read_scalars(items.read_bytes()))
+            if batteries:
+                out[BATTERY_TWEAK] = any(
+                    c < cap * BATTERY_FLAT_BELOW for c, cap in batteries.values()
+                )
+        return out
 
     def apply_tweaks(self, save_dir: Path, changes: dict[str, bool], ctx: HostContext) -> None:
-        """Flip the matching bools in the main save file (a staging copy)."""
-        main = save_dir / MAIN
-        data = main.read_bytes()
-        for tid, value in changes.items():
-            data = es2.set_bool(data, TWEAK_KEYS[tid], value)
-        main.write_bytes(data)
+        """Edit the save files (a staging copy) to match the requested tweak values."""
+        changes = dict(changes)
+        if BATTERY_TWEAK in changes:
+            self._set_battery_flat(save_dir, changes.pop(BATTERY_TWEAK))
+        if changes:
+            main = save_dir / MAIN
+            data = main.read_bytes()
+            for tid, value in changes.items():
+                data = es2.set_bool(data, TWEAK_KEYS[tid], value)
+            main.write_bytes(data)
+
+    def _set_battery_flat(self, save_dir: Path, flat: bool) -> None:
+        """Charge every car battery to its max (flat=False). Draining one isn't offered."""
+        if flat:
+            raise es2.ES2EditError("Saver can only charge batteries, not drain them")
+        items = save_dir / ITEMS
+        if not items.is_file():
+            raise es2.ES2EditError(f"{ITEMS} is missing")
+        data = items.read_bytes()
+        batteries = _batteries(es2.read_scalars(data))
+        if not batteries:
+            raise es2.ES2EditError("No car battery found in this save")
+        for key, (_charge, cap) in batteries.items():
+            data = es2.set_float(data, key, cap)
+        items.write_bytes(data)

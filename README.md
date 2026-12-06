@@ -3,7 +3,7 @@
 Back up and restore game saves on Linux. Saver keeps compressed snapshots of a game's save folder,
 labels them with what it can read from the save (money, days played, …), and restores any of them,
 file by file, after first backing up whatever it's about to overwrite. Modules can also offer
-**save tweaks**: small, safe edits of the current save (e.g. repairing My Summer Car's windshield).
+**save tweaks**: small, safe edits of the current save (e.g. repairing My Summer Car's windshield or charging a flat car battery).
 
 Game support comes from small drop-in **modules**. The built-in one supports **My Summer Car** (Steam,
 running under Proton).
@@ -109,7 +109,7 @@ in Settings → Retention.
   up the current save first unless `--no-backup-current`. `restore` and `delete` need `--yes`.
 - `check` reports missing and untracked archives and cleans leftovers; `--adopt-orphans` imports
   untracked archives back into the ledger.
-- `tweaks` lists a game's save tweaks and their current values; `--set windshield_broken=off --yes`
+- `tweaks` lists a game's save tweaks and their current values; `--set windshield_broken=off --yes` (or `battery_flat=off` to charge every car battery to full)
   changes the save (after a *Before tweak* backup). Refused while the game runs.
 - `--json` prints machine-readable output. `-v` logs to stderr.
 - Exit codes: **0** ok · **1** user error (bad arguments, not found, refused, duplicate, starred) ·
