@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from saver import es2
 from saver.core.module_loader import load_modules, unload_all
 from saver.core.resolve import missing_required, resolve_files
 from tests.builders.context import SimpleContext
@@ -129,7 +130,7 @@ def test_validate_and_notices(msc, tmp_path: Path) -> None:
 
 
 def test_windshield_tweak(msc, tmp_path: Path) -> None:
-    assert [t.tweak_id for t in msc.tweaks] == ["windshield_broken"]
+    assert [t.tweak_id for t in msc.tweaks] == ["windshield_broken", "battery_flat"]
     d = make_msc_save(tmp_path / "save", windshield_broken=True)
     ctx = SimpleContext()
     assert msc.read_tweaks(d, ctx) == {"windshield_broken": True}
@@ -152,3 +153,54 @@ def test_windshield_tweak_missing_key_or_file(msc, tmp_path: Path) -> None:
     assert msc.read_tweaks(d, SimpleContext()) == {}
     with pytest.raises(ES2EditError):
         msc.apply_tweaks(d, {"windshield_broken": False}, SimpleContext())
+
+
+def test_battery_tweak_charges_every_battery(msc, tmp_path: Path) -> None:
+    import struct
+
+    d = make_msc_save(tmp_path / "save", batteries=((16.7, 127.0), (130.0, 130.5)))
+    ctx = SimpleContext()
+    assert msc.read_tweaks(d, ctx) == {"windshield_broken": False, "battery_flat": True}
+    before = {p.name: p.read_bytes() for p in d.iterdir()}
+    msc.apply_tweaks(d, {"battery_flat": False}, ctx)
+    assert msc.read_tweaks(d, ctx) == {"windshield_broken": False, "battery_flat": False}
+    after = {p.name: p.read_bytes() for p in d.iterdir()}
+    assert [n for n in before if before[n] != after[n]] == ["items.txt"]
+    assert len(after["items.txt"]) == len(before["items.txt"])
+    f32 = lambda v: struct.unpack("<f", struct.pack("<f", v))[0]  # noqa: E731
+    items = es2.read_scalars(after["items.txt"])
+    assert items["battery0Charge"] == f32(127.0) and items["battery1Charge"] == f32(130.5)
+    assert items["battery0Discharge"] == f32(0.06) and items["battery0Installed"] is False
+    old = es2.read_scalars(before["items.txt"])
+    assert {k: v for k, v in items.items() if not k.endswith("Charge")} == {
+        k: v for k, v in old.items() if not k.endswith("Charge")
+    }
+
+
+def test_battery_tweak_threshold_and_refusals(msc, tmp_path: Path) -> None:
+    from saver.es2 import ES2EditError
+
+    ctx = SimpleContext()
+    d = make_msc_save(tmp_path / "ok", batteries=((96.0, 127.0),))
+    assert msc.read_tweaks(d, ctx)["battery_flat"] is False
+    with pytest.raises(ES2EditError, match="only charge"):
+        msc.apply_tweaks(d, {"battery_flat": True}, ctx)
+    d = make_msc_save(tmp_path / "none")  # no batteries in items.txt
+    assert "battery_flat" not in msc.read_tweaks(d, ctx)
+    with pytest.raises(ES2EditError, match="No car battery"):
+        msc.apply_tweaks(d, {"battery_flat": False}, ctx)
+
+
+def test_battery_tweak_through_service(tmp_path: Path, fake_platform) -> None:
+    from tests.builders.env import make_env
+
+    env = make_env(tmp_path, fake_platform, batteries=((16.7, 127.0),))
+    svc = env.open()
+    try:
+        states = {t.tweak_id: t.value for t in svc.tweaks("my_summer_car")}
+        assert states["battery_flat"] is True
+        result = svc.apply_tweaks("my_summer_car", "default", {"battery_flat": False})
+        assert result.changed == {"battery_flat": False} and result.pre_tweak_id
+        assert {t.tweak_id: t.value for t in svc.tweaks("my_summer_car")}["battery_flat"] is False
+    finally:
+        svc.close()

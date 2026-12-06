@@ -39,8 +39,10 @@ def _broken(d: Path) -> bool:
 
 
 def test_list_tweaks(svc) -> None:
-    [t] = svc.tweaks(MOD)
+    t, battery = svc.tweaks(MOD)
     assert (t.tweak_id, t.label, t.value) == ("windshield_broken", "Windshield broken", True)
+    # the synthetic save has no car battery, so that tweak has no value
+    assert (battery.tweak_id, battery.value) == ("battery_flat", None)
 
 
 def test_apply_backs_up_then_changes_only_the_main_file(svc, env) -> None:

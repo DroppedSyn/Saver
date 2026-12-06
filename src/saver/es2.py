@@ -1,7 +1,7 @@
 """Tolerant Easy Save 2 (ES2) reader (§13.4). Reading never raises on malformed input.
 
-`set_bool` is the one (strict) writer: it changes a bool value in place and raises ES2EditError
-rather than guess.
+`set_bool` and `set_float` are the only (strict) writers: they change a value in place and raise
+ES2EditError rather than guess.
 
 file    := entry*
 entry   := 0x7E u8:key_len key i32le:payload_len payload
@@ -11,6 +11,7 @@ list    := 0x53 0xFF elem_hash[4] 0x00 i32le:count elem* 0x7B
 """
 
 import logging
+import math
 import struct
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -150,4 +151,25 @@ def set_bool(data: bytes, key: str, value: bool) -> bytes:
         if len(p) != 7 or p[0] != SCALAR_MARK or p[1:5] != HASH_BOOL or p[6] != END_MARK:
             raise ES2EditError(f"{key} is not a true/false value in this save")
         out[e.offset + 5] = 1 if value else 0
+    return bytes(out)
+
+
+def set_float(data: bytes, key: str, value: float) -> bytes:
+    """Return data with every float entry named key set to value (same length, nothing else moves).
+
+    Raises ES2EditError if the key is missing, any entry with that key isn't a plain float, or the
+    value isn't a finite number.
+    """
+    if not math.isfinite(value):
+        raise ES2EditError(f"{key}: {value} is not a finite number")
+    hits = [e for e in iter_entries(data) if e.key == key]
+    if not hits:
+        raise ES2EditError(f"{key} is not in this save")
+    out = bytearray(data)
+    packed = struct.pack("<f", value)
+    for e in hits:
+        p = e.payload
+        if len(p) != 10 or p[0] != SCALAR_MARK or p[1:5] != HASH_FLOAT or p[9] != END_MARK:
+            raise ES2EditError(f"{key} is not a decimal number in this save")
+        out[e.offset + 5 : e.offset + 9] = packed
     return bytes(out)

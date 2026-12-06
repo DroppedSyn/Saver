@@ -51,7 +51,10 @@ def test_flow_repairs_windshield(qtbot, make_window, svc, env) -> None:
         DialogCode = TweaksDialog.DialogCode
 
         def __init__(self, states):
-            assert [(s.tweak_id, s.value) for s in states] == [("windshield_broken", True)]
+            assert [(s.tweak_id, s.value) for s in states] == [
+                ("windshield_broken", True),
+                ("battery_flat", None),
+            ]
 
         def exec(self):
             return TweaksDialog.DialogCode.Accepted
